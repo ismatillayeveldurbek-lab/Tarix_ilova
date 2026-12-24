@@ -183,8 +183,8 @@ Ilova `data/baza.csv` dagi faktlardan **~3300 ta 4 variantli test savoli** tuzad
 
 ## Mavzu testlari (`data/testlar/`)
 
-ChatGPT bilan darsliklar bo‘yicha tayyorlangan **5868 ta test**: `K07U_testlar.csv` kabi, har darslikka bitta fayl
-(6–9-sinf, 10-sinf Jahon, 11-sinf). **10-sinf O‘zbekiston tarixi (`K10U_testlar.csv`) hali yo‘q.**
+ChatGPT bilan darsliklar bo‘yicha tayyorlangan **6311 ta test**: `K07U_testlar.csv` kabi, 6–11-sinfning
+11 ta darsligiga bittadan fayl.
 
 - Mavzu nomlari faktlar bazasidagi mavzularga bog‘langan: bitta mavzuda ham faktlardan tuzilgan, ham shu testlar chiqadi.
 - `id` ustuni savolning doimiy raqami: savolni tuzatish yoki o‘chirish mumkin, lekin **qolgan qatorlarning `id` sini o‘zgartirmang** —
