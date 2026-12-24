@@ -181,6 +181,16 @@ Ilova `data/baza.csv` dagi faktlardan **~3300 ta 4 variantli test savoli** tuzad
 - Savollar serverda har ishga tushganda yangilanadi: `python -m scripts.generate_questions`. Admin paneldan faktlar yuklanganda ham avtomatik qayta tuziladi.
 - Admin paneldan tahrirlangan savol qayta tuzishda **o‘zgarmaydi**. Fakt yashirilsa, uning savoli ham o‘chadi.
 
+## Mavzu testlari (`data/testlar/`)
+
+ChatGPT bilan darsliklar bo‘yicha tayyorlangan **5868 ta test**: `K07U_testlar.csv` kabi, har darslikka bitta fayl
+(6–9-sinf, 10-sinf Jahon, 11-sinf). **10-sinf O‘zbekiston tarixi (`K10U_testlar.csv`) hali yo‘q.**
+
+- Mavzu nomlari faktlar bazasidagi mavzularga bog‘langan: bitta mavzuda ham faktlardan tuzilgan, ham shu testlar chiqadi.
+- `id` ustuni savolning doimiy raqami: savolni tuzatish yoki o‘chirish mumkin, lekin **qolgan qatorlarning `id` sini o‘zgartirmang** —
+  o‘quvchilar javoblari shu raqam bilan bog‘langan.
+- Yuklash: `python -m scripts.import_tests` (server ishga tushganda avtomatik).
+
 ## XP, kunlik seriya va limitlar
 
 | Manba | XP | Kunlik chegara |

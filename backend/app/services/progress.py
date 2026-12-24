@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import utcnow
+from app.services.facts_validation import book_from_id
 from app.models import Answer, Book, Fact, Period, Question, Topic
 
 ACCURACY_WINDOW = timedelta(days=60)
@@ -100,6 +101,15 @@ async def _attach_books(session: AsyncSession, items: dict[int, TopicProgress]) 
     for topic_id, sinf, fan, n in rows:
         if topic_id in items and n > best.get(topic_id, (0, 0, ""))[0]:
             best[topic_id] = (n, sinf, fan)
+    # Faqat test fayllari bor mavzular (data/testlar/K11J_testlar.csv): darslik fayl nomidan olinadi
+    keys = (await session.execute(
+        select(Question.topic_id, func.min(Question.gen_key))
+        .where(Question.is_active.is_(True), Question.gen_key.like("test:%")).group_by(Question.topic_id)
+    )).all()
+    for topic_id, key in keys:
+        book = book_from_id(key[5:9])
+        if topic_id in items and topic_id not in best and book:
+            best[topic_id] = (1, *book)
     for topic_id, (_, sinf, fan) in best.items():
         items[topic_id].book = f"{sinf}-sinf {fan}"
         items[topic_id].book_key = (sinf, fan != "O‘zbekiston tarixi")

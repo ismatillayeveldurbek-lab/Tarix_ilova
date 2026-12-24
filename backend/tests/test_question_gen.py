@@ -194,3 +194,39 @@ def test_repeated_header_rows_skipped():
     assert [r["text"] for r in rows] == ["Savol 1?", "Savol 2?"]
     facts = read_csv(to_csv([row_fact(id="A-1"), row_fact(id="id", tur="tur")]))  # 2-qator — takroriy sarlavha
     assert [r["id"] for r in facts] == ["A-1"]
+
+
+async def test_test_file_ids_keep_answers_on_removal(session, tmp_path):
+    """id ustuni: fayl o'rtasidan savol olib tashlansa, qolganlari o'z kalitida qoladi; yangi mavzu darslikka bog'lanadi."""
+    from app.models import User
+    from app.services.importer import sync_test_files
+    from app.services.progress import topic_progress
+    head = "id,savol,a,b,c,d,togri,izoh,manba,mavzu,davr,qiyinlik,vaqt_savoli\n"
+    row = '"{i}","Savol {i}?","1","2","3","4","A","Izoh.","11-sinf Jahon tarixi, 14-mavzu, 5-bet","Yangi mavzu","Eng yangi davr","1","yo‘q"\n'
+    f = tmp_path / "K11J_testlar.csv"
+    f.write_text(head + "".join(row.format(i=i) for i in (1, 2, 3)))
+    assert (await sync_test_files(session, tmp_path)).added == 3
+    q3 = await session.scalar(select(Question).where(Question.text == "Savol 3?"))
+    qid = q3.id
+    f.write_text(head + "".join(row.format(i=i) for i in (1, 3)))
+    r = await sync_test_files(session, tmp_path)
+    assert (r.updated, r.unchanged, r.deactivated) == (0, 2, 1)
+    assert (await session.scalar(select(Question).where(Question.gen_key == "test:K11J_testlar:3"))).id == qid
+    f.write_text(head + row.format(i=1) + row.format(i=1))
+    assert "takrorlangan" in (await sync_test_files(session, tmp_path)).errors[0]
+    u = User(telegram_id=7001, full_name="A")
+    session.add(u)
+    await session.flush()
+    t = (await topic_progress(session, u.id))[0]
+    assert t.book == "11-sinf Jahon tarixi"
+
+
+async def test_shipped_test_files_are_clean(session):
+    """data/testlar/ dagi hamma fayl xatosiz o'qiladi; savollar takrorlanmaydi, 4 xil variant bor."""
+    from app.config import BASE_DIR
+    from app.services.importer import sync_test_files
+    r = await sync_test_files(session, BASE_DIR.parent / "data" / "testlar")
+    assert r.errors == [] and r.added > 5000
+    qs = list(await session.scalars(select(Question)))
+    assert all(len({o.lower() for o in q.options.values()}) == 4 for q in qs)
+    assert all(q.topic_id and q.period_id and "Manba:" in q.explanation for q in qs)

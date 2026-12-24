@@ -401,8 +401,14 @@ async def _periods_topics(session, facts: list[Fact]) -> tuple[dict, dict]:
     # Bir davrda bir xil nomli mavzu bir nechta darslikda bo'lsa — sinf qo'shiladi
     names = defaultdict(set)
     meta = {}
+    book_davr: dict[str, list[str]] = defaultdict(list)
+    for f in facts:
+        book_davr[f.book_id].append(f.davr)
     for (book, mavzu), fs in groups.items():
-        davr = collections_mode([f.davr for f in fs])
+        davrs = [f.davr for f in fs]
+        davr = collections_mode(davrs)
+        if davrs.count(davr) < 0.6 * len(davrs):  # aralash ("Koreya o‘rta asrlarda": 7/6) — darslikning asosiy davri
+            davr = collections_mode(book_davr[book])
         period = periods[DAVR_TO_PERIOD.get(davr, PERIOD_ORDER[0])]
         meta[(book, mavzu)] = (period, fs[0].sinf, min(_paragraf_no(f.paragraf) for f in fs))
         names[(period.name, mavzu)].add(book)

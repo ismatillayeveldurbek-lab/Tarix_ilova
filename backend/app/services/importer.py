@@ -13,6 +13,7 @@ Fayl birinchi qatorida ustun nomlari bo‘lishi kerak:
 """
 import csv
 import io
+import re
 from dataclasses import dataclass, field
 
 from openpyxl import load_workbook
@@ -34,6 +35,7 @@ HEADER_ALIASES = {
     "davr": "period", "period": "period",
     "qiyinlik": "difficulty", "difficulty": "difficulty", "daraja": "difficulty",
     "rasm": "image", "image": "image", "rasm url": "image", "rasm havolasi": "image",
+    "id": "row_id",
     "manba": "source", "source": "source",
     "vaqt_savoli": "asks_time", "vaqt savoli": "asks_time",
 }
@@ -134,8 +136,14 @@ async def _get_period(session: AsyncSession, name: str, cache: dict) -> Period |
     return cache[name]
 
 
+def _topic_order(source: str) -> int | None:
+    """"11-sinf Jahon tarixi, 14-mavzu, 5-bet" -> 11014 (faktlar mavzulari bilan bir xil tartib)."""
+    m = re.match(r"(\d+)-sinf [^,]*, (\d+)", source)
+    return int(m.group(1)) * 1000 + int(m.group(2)) if m else None
+
+
 async def _get_topic(
-    session: AsyncSession, name: str, period: Period | None, cache: dict
+    session: AsyncSession, name: str, period: Period | None, cache: dict, order: int | None = None
 ) -> Topic | None:
     if not name:
         return None
@@ -147,7 +155,7 @@ async def _get_topic(
         topic = await session.scalar(q)
         if topic is None:
             topic = Topic(name=name, period_id=period.id if period else None,
-                          sort_order=len(cache) + 1)
+                          sort_order=order if order is not None else len(cache) + 1)
             session.add(topic)
             await session.flush()
         cache[key] = topic
@@ -218,7 +226,8 @@ class SyncFilesReport:
 
 async def sync_test_files(session: AsyncSession, folder) -> SyncFilesReport:
     """data/testlar/*.csv — mavzu testlari (docs/promptlar/07-mavzu-testlari.md).
-    Har savol "test:<fayl>:<qator>" kaliti bilan saqlanadi: fayl tuzatilib qayta yuklansa savol
+    Har savol "test:<fayl>:<id>" kaliti bilan saqlanadi (id ustuni bo‘lmasa — qator raqami; id bo‘lsa
+    fayldan savol olib tashlash qolganlarining javob tarixini aralashtirmaydi). Fayl tuzatilib qayta yuklansa savol
     YANGILANADI (ikki nusxa bo‘lmaydi), fayldan olib tashlangan savol o‘chiriladi.
     Admin tahrirlagan (locked) savolga tegilmaydi."""
     from pathlib import Path
@@ -239,7 +248,10 @@ async def sync_test_files(session: AsyncSession, folder) -> SyncFilesReport:
             continue
         ok_files.add(path.stem)
         for line_no, row in enumerate(rows, start=2):
-            key = f"test:{path.stem}:{line_no}"
+            key = f"test:{path.stem}:{row.get('row_id') or line_no}"
+            if key in seen:
+                rep.errors.append(f"{path.name}, {line_no}-qator: id takrorlangan: {row.get('row_id')}")
+                continue
             try:
                 values = _row_values(row)
             except ValueError as e:
@@ -247,7 +259,7 @@ async def sync_test_files(session: AsyncSession, folder) -> SyncFilesReport:
                 continue
             seen.add(key)
             period = await _get_period(session, values.pop("_period"), periods)
-            topic = await _get_topic(session, values.pop("_topic"), period, topics)
+            topic = await _get_topic(session, values.pop("_topic"), period, topics, _topic_order(row.get("source", "")))
             values.update(topic_id=topic.id if topic else None, period_id=period.id if period else None, is_active=True)
             q = existing.get(key)
             if q is None:
