@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import utcnow
-from app.models import Answer, Period, Question, QuestionReport, Referral, Topic, User
+from app.models import Answer, Question, QuestionReport, Referral, User
 from app.services.referrals import try_activate
 from app.services.review import update_review
 from app.services.rating import xp_for
@@ -68,17 +68,6 @@ async def record_answer(
     await session.flush()
     referral = await try_activate(session, user)
     return AnswerResult(is_correct=is_correct, streak_increased=streak_up, referral=referral)
-
-
-async def list_periods(session: AsyncSession) -> list[Period]:
-    return list(await session.scalars(select(Period).order_by(Period.sort_order, Period.id)))
-
-
-async def list_topics(session: AsyncSession, period_id: int | None = None) -> list[Topic]:
-    q = select(Topic).order_by(Topic.sort_order, Topic.id)
-    if period_id:
-        q = q.where(Topic.period_id == period_id)
-    return list(await session.scalars(q))
 
 
 REPORTS_PER_DAY = 20  # bitta foydalanuvchi bir kunda yuborishi mumkin bo‘lgan xato xabarlari

@@ -8,6 +8,8 @@ from aiogram.types import (
 from app.bot.texts import t
 from app.config import settings
 
+Row = list[InlineKeyboardButton]
+
 
 def webapp(path: str = "") -> WebAppInfo | None:
     """Mini App manzili. path — ilova ichidagi sahifa, masalan "exam"."""
@@ -17,84 +19,91 @@ def webapp(path: str = "") -> WebAppInfo | None:
 
 
 def main_menu() -> ReplyKeyboardMarkup:
+    """Pastdagi menyu.
+
+    "Ilovani ochish" bu yerda oddiy matn: Telegram pastki menyudan ochilgan ilovaga foydalanuvchi
+    ma’lumotini (initData) bermaydi. Bot javobidagi xabar ostidagi tugma esa beradi.
+    """
     rows = [
-        [KeyboardButton(text=t("btn_daily")), KeyboardButton(text=t("btn_quiz"))],
-        [KeyboardButton(text=t("btn_review")), KeyboardButton(text=t("btn_exam"))],
-        [KeyboardButton(text=t("btn_rating")), KeyboardButton(text=t("btn_profile"))],
-        [KeyboardButton(text=t("btn_invite")), KeyboardButton(text=t("btn_settings"))],
+        [t("btn_daily", n=settings.daily_question_count), t("btn_islands")],
+        [t("btn_review"), t("btn_exam")],
+        [t("btn_rating"), t("btn_profile")],
+        [t("btn_invite"), t("btn_settings")],
     ]
     if settings.webapp_url:
-        rows.append([KeyboardButton(text=t("btn_app"), web_app=webapp())])
-    return ReplyKeyboardMarkup(resize_keyboard=True, keyboard=rows)
+        rows.insert(0, [t("btn_app")])
+    return ReplyKeyboardMarkup(
+        resize_keyboard=True, is_persistent=True,
+        keyboard=[[KeyboardButton(text=x) for x in row] for row in rows],
+    )
+
+
+def _btn(text: str, data: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=data)
+
+
+def app_row(text: str, path: str = "") -> list[Row]:
+    """Ilovani ochadigan tugma qatori (ilova manzili sozlanmagan bo‘lsa — bo‘sh)."""
+    info = webapp(path)
+    return [[InlineKeyboardButton(text=text, web_app=info)]] if info else []
 
 
 def webapp_button_kb(text: str, path: str = "") -> InlineKeyboardMarkup | None:
-    info = webapp(path)
-    if info is None:
-        return None
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=text, web_app=info)]])
+    rows = app_row(text, path)
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+
+
+def list_kb(items: list[tuple[str, str]], extra: list[Row] | None = None) -> InlineKeyboardMarkup | None:
+    """items: [(matn, callback_data), ...] — har biri alohida qatorda."""
+    rows = [[_btn(text, data)] for text, data in items] + (extra or [])
+    return InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
 
 
 def reminder_kb() -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text=t("btn_start_daily"), callback_data="daily:start")]]
-    if settings.webapp_url:
-        rows.append([InlineKeyboardButton(text=t("btn_app"), web_app=webapp())])
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    return list_kb([(t("btn_start_daily"), "daily:start")], app_row(t("btn_app")))
 
 
-def quiz_mode_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=t("mode_mixed"), callback_data="qm:mixed")],
-        [InlineKeyboardButton(text=t("mode_period"), callback_data="qm:period")],
-        [InlineKeyboardButton(text=t("mode_topic"), callback_data="qm:topic")],
-    ])
+def island_kb(key: int, has_next: bool) -> InlineKeyboardMarkup:
+    items = [(t("btn_go"), f"ig:{key}")] if has_next else []
+    return list_kb([*items, (t("btn_topics"), f"it:{key}:0"), (t("btn_back"), "is:all")])
 
 
-def list_kb(items: list[tuple[str, str]]) -> InlineKeyboardMarkup:
-    """items: [(matn, callback_data), ...] — har biri alohida qatorda."""
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=text, callback_data=data)] for text, data in items
-    ])
+def topics_kb(key: int, items: list[tuple[str, str]], page: int, pages: int) -> InlineKeyboardMarkup:
+    """Mavzular sahifalab chiqadi: Telegram bitta xabarga 100 tadan ko‘p tugma qo‘ymaydi."""
+    nav: list[Row] = []
+    if pages > 1:
+        nav = [[_btn("◀️", f"it:{key}:{(page - 1) % pages}"), _btn("▶️", f"it:{key}:{(page + 1) % pages}")]]
+    return list_kb(items, [*nav, [_btn(t("btn_back"), f"is:{key}")]])
 
 
 def answer_kb(question_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=letter.upper(), callback_data=f"ans:{question_id}:{letter}")
-        for letter in "abcd"
+        _btn(letter.upper(), f"ans:{question_id}:{letter}") for letter in "abcd"
     ]])
 
 
 def after_answer_kb(question_id: int, last: bool) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=t("btn_finish" if last else "btn_next"), callback_data="nxt")],
-        [InlineKeyboardButton(text=t("btn_report"), callback_data=f"rep:{question_id}")],
-    ])
+    return list_kb([(t("btn_finish" if last else "btn_next"), "nxt"), (t("btn_report"), f"rep:{question_id}")])
 
 
 def report_only_kb(question_id: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=t("btn_report"), callback_data=f"rep:{question_id}")],
-    ])
+    return list_kb([(t("btn_report"), f"rep:{question_id}")])
 
 
 def continue_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=t("btn_continue"), callback_data="nxt")],
-    ])
+    return list_kb([(t("btn_continue"), "nxt")])
 
 
 def settings_kb() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text=t("btn_toggle_reminder"), callback_data="set:reminder")],
-    ])
+    return list_kb([(t("btn_toggle_reminder"), "set:reminder")], app_row(t("btn_open_profile"), "profile"))
 
 
 def report_admin_kb(report_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text="✅ Tuzatildi", callback_data=f"rs:fixed:{report_id}"),
-        InlineKeyboardButton(text="❌ Rad etish", callback_data=f"rs:rejected:{report_id}"),
+        _btn("✅ Tuzatildi", f"rs:fixed:{report_id}"),
+        _btn("❌ Rad etish", f"rs:rejected:{report_id}"),
     ], [
-        InlineKeyboardButton(text="🚫 Savolni o‘chirish", callback_data=f"rs:off:{report_id}"),
+        _btn("🚫 Savolni o‘chirish", f"rs:off:{report_id}"),
     ]])
 
 

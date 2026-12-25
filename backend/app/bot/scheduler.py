@@ -20,7 +20,7 @@ from app.bot.texts import t
 from app.config import settings
 from app.db import SessionLocal, local_today, utcnow
 from app.models import LessonSession, User
-from app.services import league, reminder_times
+from app.services import islands, league, reminder_times
 from app.services.xp import actions_today
 from app.services.history import events_for, format_post
 from app.services.streak import effective_streak
@@ -50,7 +50,8 @@ async def send_reminders(bot: Bot, now: datetime | None = None) -> int:
                 continue
             streak = effective_streak(user, today)
             left = settings.daily_question_count - done
-            text = t("reminder", n=left, streak=streak) if streak else t("reminder_new", n=left)
+            text = (t("reminder", n=left, streak=streak) if streak
+                    else t("reminder_new", n=left, island=islands.name_of(user.island)))
             ok = await safe_send(bot, user.telegram_id, text, reply_markup=reminder_kb())
             if ok is False:
                 user.is_blocked = True

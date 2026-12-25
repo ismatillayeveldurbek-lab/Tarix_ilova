@@ -31,6 +31,11 @@ KEYS = {i.key for i in ISLANDS}
 PERIOD_ISLAND = {"Qadimgi davr": 6, "O‘rta asrlar": 7, "Yangi davr": 9, "Eng yangi davr": 10}
 
 
+def name_of(key: int | None) -> str:
+    """Foydalanuvchi turgan orol nomi (hali boshlamagan bo‘lsa — birinchisi)."""
+    return next((i.name for i in ISLANDS if i.key == key), ISLANDS[0].name)
+
+
 def island_of(t: TopicProgress) -> int | None:
     if t.book_key:
         return min(max(t.book_key[0], 6), 10)

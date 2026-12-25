@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import invite_kb
 from app.bot.referral import bot_username
-from app.bot.texts import t
+from app.bot.texts import button, t
 from app.bot.utils import leave_input_state
 from app.config import settings
 from app.models import User
@@ -16,7 +16,7 @@ from app.services.referrals import ensure_ref_code, referral_link, referral_stat
 router = Router(name="invite")
 
 
-@router.message(F.text == t("btn_invite"))
+@router.message(F.text.in_(button("btn_invite")))
 @router.message(Command("taklif"))
 async def invite(message: Message, user: User, session: AsyncSession, state: FSMContext, bot: Bot) -> None:
     await leave_input_state(state)

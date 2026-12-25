@@ -83,7 +83,7 @@ async def test_bot_referral_flow():
         await dp.feed_update(bot, cb(f"ans:{qid}:a", vali))
         await dp.feed_update(bot, cb("nxt", vali))
     sent = [r for r in fake.requests if isinstance(r, SendMessage)]
-    assert any(r.chat_id == 300 and "sizga <b>+50 XP</b> qo‘shildi" in r.text for r in sent)
+    assert any(r.chat_id == 300 and "Sizga <b>+50 XP</b> qo‘shildi" in r.text for r in sent)
     assert any(r.chat_id == 301 and "Taklif bonusi" in r.text for r in sent)
 
     # takroriy /start yangi taklif yaratmaydi
