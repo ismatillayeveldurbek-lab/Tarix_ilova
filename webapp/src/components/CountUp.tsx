@@ -1,18 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { fmt } from "./kit";
+import { calm } from "./motion";
 
-/** Raqam 0 dan qiymatgacha sanab chiqadi (natija ekranlari uchun) */
-export function CountUp({ value, duration = 900, suffix = "" }: { value: number; duration?: number; suffix?: string }) {
-  const [n, setN] = useState(0);
+/** Raqam avvalgi qiymatdan yangisigacha sanab chiqadi */
+export function CountUp({ value, from = 0, duration = 700 }: { value: number; from?: number; duration?: number }) {
+  const [n, setN] = useState(() => (calm() ? value : from));
+  const prev = useRef(from);
   useEffect(() => {
+    if (calm()) { setN(value); return; }
+    const a = prev.current;
+    prev.current = value;
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / duration);
-      setN(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      setN(Math.round(a + (value - a) * (1 - Math.pow(1 - p, 3))));
       if (p < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); prev.current = a; };
   }, [value, duration]);
-  return <>{n}{suffix}</>;
+  return <>{fmt(n)}</>;
 }

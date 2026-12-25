@@ -1,80 +1,42 @@
 import { useState } from "react";
 import type { Question } from "../lib/types";
 import { Check, Cross } from "./Icons";
-import { Pill, cx } from "./kit";
+import { cx } from "./kit";
 
-type State = "idle" | "selected" | "correct" | "wrong" | "dim";
-
-const OPTION: Record<State, string> = {
-  idle: "border-line bg-surface hover:border-line-strong active:scale-[.99]",
-  selected: "border-peri bg-peri-soft shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_14%,transparent)]",
-  correct: "border-success bg-success-soft animate-glow",
-  wrong: "border-danger bg-danger-soft animate-shake",
-  dim: "border-line bg-surface opacity-45",
-};
-const KEY: Record<State, string> = {
-  idle: "bg-surface-2 text-muted",
-  selected: "bg-cta text-on-cta",
-  correct: "bg-success text-on-success animate-pop",
-  wrong: "bg-danger text-white animate-pop",
-  dim: "bg-surface-2 text-faint",
-};
-
-/** Qiyinlik: uchta kichik ustun */
-export function Difficulty({ n }: { n: number }) {
-  const label = ["", "Oson", "O‘rta", "Qiyin"][n] ?? "";
-  return (
-    <Pill>
-      <span className="inline-flex items-end gap-[2px]" aria-hidden>
-        {[1, 2, 3].map((i) => (
-          <span key={i} className={cx("w-[3px] rounded-[1px]", i <= n ? "bg-ink-2" : "bg-line-strong")} style={{ height: 4 + i * 3 }} />
-        ))}
-      </span>
-      {label}
-    </Pill>
-  );
-}
-
-/** Savol matni va variantlar. Dars ham, imtihon ham shundan foydalanadi. */
-export function QuestionView({ q, selected, correct, locked, onSelect, meta = true }: {
-  q: Question;
-  selected: string | null;
-  correct?: string | null;
-  locked?: boolean;
-  onSelect: (key: string) => void;
-  meta?: boolean;
+/** Savol matni va variantlar. Mashq ham, imtihon ham shundan foydalanadi. */
+export function QuestionView({ q, selected, correct, locked, onSelect, small }: {
+  q: Question; selected: string | null; correct?: string | null; locked?: boolean; onSelect: (key: string) => void; small?: boolean;
 }) {
-  const stateOf = (key: string): State => {
-    if (correct) {
-      if (key === correct) return "correct";
-      if (key === selected) return "wrong";
-      return "dim";
-    }
-    return key === selected ? "selected" : "idle";
-  };
+  // "Kim men?" kabi savollar: birinchi qator — savol, qolgani — belgilar
+  const [head, ...facts] = q.text.split("\n").map((x) => x.trim()).filter(Boolean);
   return (
-    <div>
-      {meta && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {q.period && <Pill className="bg-peri-soft text-peri">{q.period}</Pill>}
-          {q.topic && <Pill className="max-w-full truncate bg-surface-2 text-muted">{q.topic}</Pill>}
-          <Difficulty n={q.difficulty} />
+    <div data-q={q.id}>
+      {/* Vaqt so‘raladigan savolda server mavzu va davrni yubormaydi */}
+      {q.topic && <p className="mb-2 text-[15px] font-semibold text-muted">{q.topic}</p>}
+      <h1 className={cx("font-extrabold tracking-[-.2px] text-ink",
+        small ? "text-[19px] leading-[1.3]" : head.length > 150 ? "text-[20px] leading-[1.32]" : "text-[25px] leading-[1.22]")}>{head}</h1>
+      {facts.length > 0 && (
+        <div className={cx("mt-3 grid gap-2 leading-[1.38] text-ink", small ? "text-[16px]" : "text-[18px]")}>
+          {facts.map((f, i) => {
+            const item = f.replace(/^[—–-]\s*/, "");
+            return item === f ? <p key={i}>{f}</p>
+              : <p key={i} className="flex gap-2.5"><i className="mt-[.5em] h-2 w-2 shrink-0 rounded-full bg-gold" aria-hidden />{item}</p>;
+          })}
         </div>
       )}
       {q.image && <QuestionImage src={q.image} />}
-      <p className="mt-4 whitespace-pre-line font-reading text-[19px] leading-[1.5] text-ink first-line:font-semibold">{q.text}</p>
-      <div className="stagger mt-5 space-y-2.5">
-        {q.options.map((o) => {
-          const st = stateOf(o.key);
+      <div className={cx("grid gap-3.5", small ? "mt-4" : "mt-6")}>
+        {q.options.map((o, i) => {
+          const right = !!correct && o.key === correct;
+          const wrong = !!correct && o.key === selected && !right;
           return (
-            <div key={o.key}><button type="button" disabled={locked} onClick={() => onSelect(o.key)}
-              className={cx("relative flex w-full items-center gap-3 rounded-[18px] border-2 px-3.5 py-3 text-left transition duration-200", OPTION[st])}>
-              <span className={cx("relative grid h-8 w-8 shrink-0 place-items-center rounded-full text-[14px] font-bold transition-colors", KEY[st])}>
-                {st === "correct" ? <Check size={17} /> : st === "wrong" ? <Cross size={17} /> : o.key.toUpperCase()}
-                {st === "correct" && <span className="absolute inset-0 animate-okring rounded-full border-2 border-success" />}
-              </span>
-              <span className="min-w-0 flex-1 text-[16px] font-medium leading-snug text-ink">{o.text}</span>
-            </button></div>
+            <button key={o.key} type="button" disabled={locked} data-ok={right || undefined}
+              onClick={() => onSelect(o.key)} aria-pressed={o.key === selected}
+              className={cx("tile3 opt3", !locked && "press", !correct && o.key === selected && "sel",
+                right && "ok", wrong && "no animate-shake", correct && !right && !wrong && "off")}>
+              <i>{right ? <Check size={20} /> : wrong ? <Cross size={20} /> : "ABCD"[i]}</i>
+              <span className="min-w-0 flex-1">{o.text}</span>
+            </button>
           );
         })}
       </div>
@@ -89,14 +51,13 @@ function QuestionImage({ src }: { src: string }) {
   if (failed) return null;
   return (
     <>
-      <button type="button" onClick={() => setZoom(true)}
-        className="mt-4 block w-full overflow-hidden rounded-2xl border border-line bg-surface-2">
-        <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="mx-auto max-h-[260px] w-auto object-contain" />
+      <button type="button" onClick={() => setZoom(true)} aria-label="Rasmni kattalashtirish" className="tile3 press mt-4 block w-full overflow-hidden p-2">
+        <img src={src} alt="Savolga oid rasm" loading="lazy" onError={() => setFailed(true)} className="mx-auto max-h-[260px] w-auto rounded-[14px] object-contain" />
       </button>
       {zoom && (
-        <div className="fixed inset-0 z-50 grid animate-fade place-items-center bg-black/80 p-4" onClick={() => setZoom(false)}>
-          <img src={src} alt="" className="max-h-full max-w-full animate-pop rounded-xl" />
-        </div>
+        <button type="button" aria-label="Rasmni yopish" className="fixed inset-0 z-50 grid w-full animate-fade place-items-center bg-black/85 p-4" onClick={() => setZoom(false)}>
+          <img src={src} alt="Savolga oid rasm" className="max-h-full max-w-full rounded-xl" />
+        </button>
       )}
     </>
   );
