@@ -5,24 +5,26 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, Session
 from app.config import settings
 from app.db import local_today, utcnow
-from app.models import Answer, ExamConfig, ExamSession, LessonSession, Question, User
+from app.models import Answer, DailyStat, ExamConfig, ExamSession, LessonSession, Question, User
 from app.services import exam as exam_service
+from app.services import gems, islands, league, quests, srs, xp
 from app.services.daily import daily_question_ids
 from app.services.xp import actions_today
 from app.services.history import events_for
 from app.services.quiz import (
-    REPORTS_PER_DAY, create_report, get_question, pick_question_ids, record_answer, reports_last_day,
+    REPORTS_PER_DAY, create_report, get_question, pick_question_ids, record_answer, reports_last_day, split_source,
 )
 from app.services import reminder_times
 from app.services.progress import group_by_period, overall_percent, recommendation, topic_progress, weak_topics
 from app.services.referrals import ensure_ref_code, referral_link, referral_stats
-from app.services.rating import user_rank, user_week_xp, weekly_leaderboard, xp_for
+from app.services.rating import user_rank, user_week_xp, xp_for
 from app.services.review import due_count, due_question_ids
-from app.services.stats import answer_totals, learning_path
+from app.services.stats import answer_totals
 from app.services.streak import effective_streak
 
 router = APIRouter(prefix="/api")
@@ -59,15 +61,19 @@ async def week_activity(session, user: User) -> list[dict]:
         select(Answer.answered_at).where(Answer.user_id == user.id, Answer.answered_at >= since)
     )
     active = {t.replace(tzinfo=UTC).astimezone(settings.tz).date() for t in times}
+    active |= set(await session.scalars(  # kartochka va o‘yin kunlari ham
+        select(DailyStat.day).where(DailyStat.user_id == user.id, DailyStat.actions > 0,
+                                    DailyStat.day >= today - timedelta(days=7))))
     days = [today - timedelta(days=i) for i in range(6, -1, -1)]
     return [{"date": d.isoformat(), "weekday": d.weekday(), "active": d in active} for d in days]
 
 
 @router.get("/home")
 async def home(user: CurrentUser, session: Session) -> dict:
+    await league.ensure_settled()
+    await session.refresh(user)  # hafta yakunida liga o‘zgargan bo‘lishi mumkin
     total, correct = await answer_totals(session, user.id)
     progress = await topic_progress(session, user.id)
-    path = await learning_path(session, user, progress)  # mavzular hisobi bir marta
     config = await exam_service.get_active_config(session)
     events = await events_for(session)
     return {
@@ -76,13 +82,19 @@ async def home(user: CurrentUser, session: Session) -> dict:
             "streak": effective_streak(user), "streak_best": user.streak_best,
             "reminder_enabled": user.reminder_enabled,
             "reminder_time": user.reminder_time.strftime("%H:%M"),
+            "level": xp.level_info(await xp.total_xp(session, user.id)),
+            "gems": await gems.balance(session, user.id),
+            "freezes": user.freezes, "freeze_max": gems.FREEZE_MAX, "freeze_cost": gems.FREEZE_COST,
         },
         "today": {"done": await actions_today(session, user.id), "goal": settings.daily_question_count},
-        "week": {"xp": await user_week_xp(session, user.id), "rank": await user_rank(session, user.id),
+        "week": {"xp": await user_week_xp(session, user.id), "rank": await user_rank(session, user.id, user.league),
                  "days": await week_activity(session, user)},
         "totals": {"answers": total, "correct": correct},
+        "league": {"tier": user.league, "name": league.LEAGUES[user.league]},
         "due_count": await due_count(session, user.id),
-        "path": path,
+        "cards": {k: v for k, v in (await srs.summary(session, user)).items() if k in ("due", "new_left")},
+        "quests": await quests.daily_quests(session, user),
+        **islands.overview(progress, user.island),
         "exam": {
             "name": config.name, "count": await exam_service.expected_questions(session, config),
             "minutes": config.duration_minutes,
@@ -111,6 +123,49 @@ async def update_me(body: MeUpdate, user: CurrentUser, session: Session) -> dict
     reminder_times.note(user.reminder_time)
     await session.commit()
     return {"ok": True}
+
+
+# ---------- Orollar, sandiq, himoya ----------
+
+@router.get("/islands/{key}")
+async def island(key: int, user: CurrentUser, session: Session) -> dict:
+    data = islands.detail(await topic_progress(session, user.id), key)
+    if data is None:
+        raise HTTPException(404, "Orol topilmadi")
+    return data
+
+
+async def _commit_once(session) -> None:
+    """Bir mukofot uchun ikki so‘rov bir vaqtda kelsa, ikkinchisi rad etiladi (gem_entries.key — yagona)."""
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(409, "Mukofot allaqachon berilgan") from None
+
+
+@router.post("/chest")
+async def chest(user: CurrentUser, session: Session) -> dict:
+    """Kunlik sandiq: uchala vazifa bajarilgan bo‘lsa, kuniga bir marta."""
+    try:
+        got = await quests.open_chest(session, user)
+    except quests.QuestError as e:
+        raise HTTPException(409, str(e)) from None
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(409, "Mukofot allaqachon berilgan") from None
+    await _commit_once(session)
+    return {**got, "gems_total": await gems.balance(session, user.id)}
+
+
+@router.post("/freeze")
+async def buy_freeze(user: CurrentUser, session: Session) -> dict:
+    try:
+        await gems.buy_freeze(session, user)
+    except gems.GemError as e:
+        raise HTTPException(409, str(e)) from None
+    await session.commit()
+    return {"freezes": user.freezes, "gems_total": await gems.balance(session, user.id)}
 
 
 # ---------- Referal ----------
@@ -155,8 +210,8 @@ async def progress_view(user: CurrentUser, session: Session) -> dict:
 # ---------- Darslar (mashq) ----------
 
 class LessonIn(BaseModel):
-    mode: Literal["mixed", "period", "topic", "daily", "review"]
-    id: int | None = None
+    mode: Literal["mixed", "period", "topic", "daily", "review", "next"]
+    id: int | None = None   # topic/period — id; next — orol (sinf)
 
 
 @router.post("/lessons")
@@ -167,11 +222,18 @@ async def start_lesson(body: LessonIn, user: CurrentUser, session: Session) -> d
     elif body.mode == "review":
         ids = await due_question_ids(session, user.id, n)
     elif body.mode == "period":
-        ids = await pick_question_ids(session, n, period_id=body.id)
-    elif body.mode == "topic":
-        ids = await pick_question_ids(session, n, topic_id=body.id)
+        ids = await pick_question_ids(session, n, period_id=body.id, user_id=user.id)
+    elif body.mode in ("topic", "next"):
+        progress = await topic_progress(session, user.id)
+        if body.mode == "next":  # orolda navbatdagi mavzu
+            topic = islands.next_topic(progress, body.id or 0)
+        else:
+            topic = next((t for t in progress if t.id == body.id), None)
+        ids = await pick_question_ids(session, n, topic_id=topic.id, user_id=user.id) if topic else []
+        if topic and (key := islands.island_of(topic)):
+            user.island = key
     else:
-        ids = await pick_question_ids(session, n)
+        ids = await pick_question_ids(session, n, user_id=user.id)
     questions = [q for q in [await get_question(session, i) for i in ids] if q]
     source = body.mode if body.mode in ("daily", "review") else "practice"
     lesson = LessonSession(user_id=user.id, source=source, question_ids=[q.id for q in questions])
@@ -204,6 +266,7 @@ async def answer(body: AnswerIn, user: CurrentUser, session: Session, request: R
         raise HTTPException(404, "Savol topilmadi")
     lesson.answered_ids = [*lesson.answered_ids, q.id]  # yangi ro‘yxat — SQLAlchemy o‘zgarishni ko‘radi
     result = await record_answer(session, user, q, body.option, source=lesson.source)
+    lesson.correct_count += int(result.is_correct)
     referral = result.referral
     done = await actions_today(session, user.id)
     await session.commit()
@@ -212,15 +275,34 @@ async def answer(body: AnswerIn, user: CurrentUser, session: Session, request: R
     if referral and bot is not None:  # do‘st yetarli savol yechdi — taklif qilganga xabar
         from app.bot.referral import notify_activated
         await notify_activated(bot, session, referral)
+    text, source = split_source(q.explanation)
     return {
         "is_correct": result.is_correct,
         "correct_option": q.correct_option,
-        "explanation": q.explanation,
+        "explanation": text, "source": source,
         "xp": xp_for(result.is_correct),
         "referral_bonus": settings.referral_xp_invited if referral else 0,
         "streak": user.streak_current,
         "streak_increased": result.streak_increased,
         "today_done": done, "goal": goal, "goal_reached": done == goal,
+    }
+
+
+@router.post("/lessons/{lesson_id}/finish")
+async def finish_lesson(lesson_id: int, user: CurrentUser, session: Session) -> dict:
+    """Dars yakuni: har to‘g‘ri javobga bitta olmos (kunlik chegara bilan). Takror so‘rov xavfsiz."""
+    lesson = await session.get(LessonSession, lesson_id)
+    if lesson is None or lesson.user_id != user.id:
+        raise HTTPException(404, "Dars topilmadi")
+    total, correct = len(lesson.question_ids), lesson.correct_count
+    if len(lesson.answered_ids) < total:
+        raise HTTPException(409, "Dars hali tugamagan")
+    got = await gems.practice(session, user.id, correct, f"dars:{lesson.id}")
+    await _commit_once(session)
+    return {
+        "correct": correct, "total": total, "xp": correct * xp_for(True) + (total - correct) * xp_for(False),
+        "gems": got, "gems_total": await gems.balance(session, user.id),
+        "streak": effective_streak(user), "quests": await quests.daily_quests(session, user),
     }
 
 
@@ -249,11 +331,18 @@ async def report(body: ReportIn, user: CurrentUser, session: Session, request: R
 
 @router.get("/rating")
 async def rating(user: CurrentUser, session: Session) -> dict:
-    rows = await weekly_leaderboard(session, limit=50)
-    return {
-        "rows": [{"rank": r.rank, "name": r.name, "xp": r.xp, "is_me": r.user_id == user.id} for r in rows],
-        "me": {"rank": await user_rank(session, user.id), "xp": await user_week_xp(session, user.id)},
-    }
+    """Haftalik liga: foydalanuvchi o‘z ligasidagilar bilan bellashadi."""
+    await league.ensure_settled()
+    await session.refresh(user)
+    return {**await league.view(session, user), "ends_at": iso(league.ends_at())}
+
+
+@router.post("/rating/seen")
+async def rating_seen(user: CurrentUser, session: Session) -> dict:
+    """O‘tgan hafta yakuni ko‘rsatildi."""
+    await league.mark_seen(session, user)
+    await session.commit()
+    return {"ok": True}
 
 
 # ---------- Imtihon ----------
@@ -327,16 +416,17 @@ async def exam_answer(exam_id: int, body: ExamAnswerIn, user: CurrentUser, sessi
 async def exam_finish(exam_id: int, user: CurrentUser, session: Session) -> dict:
     exam = await _get_own_exam(session, exam_id, user)
     result = await exam_service.finish_exam(session, exam, user)
-    await session.commit()
+    got = await gems.practice(session, user.id, result.correct // 2, f"imtihon:{exam.id}")
+    await _commit_once(session)
     items = []
     for i in result.items:
         q = await get_question(session, i.question_id)
         items.append({
             **question_out(q, i.chosen_option or ""),
             "correct_option": q.correct_option, "is_correct": bool(i.is_correct),
-            "explanation": q.explanation, "points": i.points,
+            **dict(zip(("explanation", "source"), split_source(q.explanation))), "points": i.points,
         })
     return {
         "score": result.score, "max_score": result.max_score, "percent": result.percent,
-        "grade": result.grade, "correct": result.correct, "total": result.total, "items": items,
+        "grade": result.grade, "correct": result.correct, "total": result.total, "gems": got, "items": items,
     }

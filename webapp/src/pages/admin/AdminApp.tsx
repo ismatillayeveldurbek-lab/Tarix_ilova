@@ -87,7 +87,8 @@ export function AdminApp() {
       <aside className="admin-side">
         <div className="brand"><Logo /><span className="chip" style={{ marginLeft: "auto" }}>Admin</span></div>
         {MENU.map(({ path: p, label, icon: Icon }) => (
-          <button key={p} className={path === p ? "active" : ""} onClick={() => navigate(p)}>
+          <button key={p} ref={path === p ? (el) => el?.scrollIntoView({ block: "nearest", inline: "center" }) : undefined}
+            className={path === p ? "active" : ""} aria-current={path === p ? "page" : undefined} onClick={() => navigate(p)}>
             <Icon size={20} />{label}
             {p === "/admin/reports" && newReports > 0 && <span className="badge">{newReports}</span>}
           </button>

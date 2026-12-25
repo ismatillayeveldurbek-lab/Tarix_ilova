@@ -46,6 +46,18 @@ async def test_when_questions(session):
         assert "Manba: 7-sinf Jahon tarixi" in q.explanation  # izohda manba
 
 
+async def test_when_options_stay_in_the_same_time(session):
+    """Yaqin atrofda bir xil yilli voqealar ko‘p bo‘lsa ham, variantlarga eng qadimgi sanalar tushmasin."""
+    old = [row(id=f"A-{i}", nom=f"Qadimgi voqea {chr(65 + i)}", sana_matn=f"mil. avv. {3000 - i * 500}-yil",
+               yil_boshi=str(-(3000 - i * 500)), asr="", matn=f"Qadimgi voqea {chr(65 + i)} bo‘lgan.") for i in range(4)]
+    new = [row(id=f"Z-{i:02}", nom=f"Yangi voqea {chr(65 + i)}", sana_matn=f"{2024 - i // 5 * 4}-yil",
+               yil_boshi=str(2024 - i // 5 * 4), asr="XXI", matn=f"Yangi voqea {chr(65 + i)} bo‘lgan.") for i in range(25)]
+    facts = await _load(session, old + new)
+    qs = [q for q in generate(facts) if q.key.startswith("Z-")]
+    assert len(qs) == 25
+    assert all("avv" not in o for q in qs for o in q.options)
+
+
 async def test_who_question_hides_name(session):
     facts = await _load(session, _people())
     q = next(q for q in generate(facts) if q.key == "P-0:kim")

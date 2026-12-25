@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Book, Calendar, Check, Clock, Close, Cross, Refresh } from "../components/Icons";
-import { Bar, Card, IconTile, Pill, cx } from "../components/kit";
+import { Check, Cross } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
-import { Confetti, FloatUp } from "../components/motion";
+import { Art, Bar, Btn, Chip, CloseBtn, Head, Page, Row, Sky, Tag, Tile, WRAP, cx, fmt } from "../components/kit";
+import { Confetti } from "../components/motion";
+import { Reward } from "../components/Reward";
 import { Loading, toast } from "../components/ui";
 import { api } from "../lib/api";
+import { preload } from "../lib/art";
 import { navigate } from "../lib/router";
 import { useStore } from "../lib/store";
 import { confirmDialog, haptic } from "../lib/telegram";
+import { useHideNav } from "../lib/useHideNav";
 
 type Side = { id: string; title: string; year?: string; source?: string };
 type Pair = { index: number; total: number; a: Side; b: Side };
@@ -15,42 +18,31 @@ type Info = { xp_today: number; xp_cap: number; rounds_today: number; can_resume
 type Answer = { correct: boolean; earlier: "a" | "b"; a: Side; b: Side; points: number; score: number; combo: number; multiplier: number; left_ms: number; last: boolean };
 type Result = {
   round: number; correct: number; wrong: number; answered: number; total: number; score: number; best_combo: number;
-  accuracy: number; xp: number; xp_note: string; xp_today: number; xp_cap: number;
+  accuracy: number; xp: number; xp_note: string; xp_today: number; xp_cap: number; gems: number;
   mistakes: { a: Side; b: Side; picked: "a" | "b"; earlier: "a" | "b" }[];
 };
+const roundNote = (n: number) => (n <= 2 ? "XP to‘liq beriladi" : n === 3 ? "XP yarmi beriladi" : "XP berilmaydi");
 
-const wrap = "mx-auto max-w-[560px] px-4";
-const roundNote = (n: number) => (n <= 2 ? "XP to‘liq" : n === 3 ? "XP yarim" : "XP berilmaydi");
-
+/** Voqea kartasi. Javobgacha faqat nomi: darslik va sinf davrni aytib qo‘yadi */
 function EventCard({ side, which, ans, picked, disabled, onPick }: {
   side: Side; which: "a" | "b"; ans: Answer | null; picked: "a" | "b" | null; disabled: boolean; onPick: () => void;
 }) {
   const shown = ans ? ans[which] : side;
-  const isEarlier = ans?.earlier === which;
-  const wrongPick = ans && picked === which && !ans.correct;
+  const win = ans?.earlier === which;
+  const n = shown.title.length, y = shown.year?.length ?? 0;
   return (
     <button type="button" disabled={disabled} onClick={onPick}
-      className={cx(
-        "relative w-full rounded-card border-2 bg-surface p-5 text-left shadow-soft transition duration-200",
-        !ans && "border-line hover:border-peri active:scale-[.99]",
-        !ans && picked === which && "scale-[.98] border-peri",
-        ans && isEarlier && "border-success bg-success-soft animate-glow",
-        ans && !isEarlier && (wrongPick ? "border-danger bg-danger-soft animate-shake" : "border-line opacity-60"),
-      )}>
-      {ans?.correct && isEarlier && <FloatUp className="right-5 top-14 text-[20px] text-success">+{ans.points}</FloatUp>}
+      className={cx("hue relative flex min-h-[132px] w-full flex-1 flex-col items-center justify-center rounded-[28px] px-[18px] py-4 text-center transition duration-200",
+        which === "a" ? "orange" : "violet", !ans && "press", !ans && picked === which && "scale-[.98]",
+        win && "outline-[6px] -outline-offset-2 outline-[#ffc71f] outline-solid", ans && !win && "brightness-[.84] saturate-[.55]",
+        ans && !ans.correct && picked === which && "animate-shake")}>
+      <span className={cx("font-extrabold leading-[1.2]", n > 90 ? "text-[17px]" : n > 45 ? "text-[20px]" : "text-[25px]")}>{shown.title}</span>
       {ans && (
-        <span className={cx("absolute right-4 top-4 animate-pop rounded-full px-2.5 py-1 text-[12px] font-bold",
-          isEarlier ? "bg-success text-on-success" : "bg-surface-2 text-muted")}>
-          {isEarlier ? "Oldin" : "Keyin"}
-        </span>
-      )}
-      <div className="pr-16 font-reading text-[19px] font-semibold leading-snug text-ink">{shown.title}</div>
-      {ans ? (
         <>
-          <div className={cx("mt-2 animate-rise text-[22px] font-extrabold tracking-tight", isEarlier ? "text-success" : "text-ink")}>{shown.year}</div>
-          <div className="mt-1 flex items-start gap-1.5 text-[12.5px] text-muted"><Book size={14} className="mt-0.5 shrink-0" />{shown.source}</div>
+          <span className={cx("mt-2 animate-pop font-black leading-none tracking-[-.5px]", y <= 6 ? "text-[50px]" : y <= 14 ? "text-[33px]" : "text-[25px]")}>{shown.year}</span>
+          <span className="mt-2 text-[14.5px] font-medium leading-snug">{shown.source}</span>
         </>
-      ) : null}
+      )}
     </button>
   );
 }
@@ -69,15 +61,15 @@ export function OldinPage() {
   const [left, setLeft] = useState(60_000);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
-  const deadline = useRef<number | null>(null); // soat yurayotganda: performance.now() bo'yicha tugash vaqti
+  const deadline = useRef<number | null>(null); // soat yurayotganda: performance.now() bo‘yicha tugash vaqti
   const finishing = useRef(false);
+  const alive = useRef(true);
+  useHideNav(phase !== "intro");
 
   const loadInfo = useCallback(() => api<Info>("/v1/games/oldin").then(setInfo).catch((e) => toast(e.message, "error")), []);
-  useEffect(() => { void loadInfo(); }, [loadInfo]);
-  useEffect(() => {
-    document.body.classList.add("hide-nav");
-    return () => document.body.classList.remove("hide-nav");
-  }, []);
+  useEffect(() => { void loadInfo(); preload("bolt", "chest", "chest_open", "gem"); }, [loadInfo]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { window.scrollTo(0, 0); }, [phase]);
 
   const finish = useCallback(async (id: number) => {
     if (finishing.current) return;
@@ -94,7 +86,7 @@ export function OldinPage() {
     }
   }, [reload]);
 
-  // Soat: faqat savol ochiq turganda yuradi (server ham shunday hisoblaydi)
+  // Soat faqat savol ochiq turganda yuradi (server ham shunday hisoblaydi)
   useEffect(() => {
     if (phase !== "play") return;
     const t = setInterval(() => {
@@ -112,6 +104,7 @@ export function OldinPage() {
       setCount(n);
       haptic.tap();
       await new Promise((r) => setTimeout(r, 650));
+      if (!alive.current) return; // foydalanuvchi chiqib ketdi: o‘yin boshlanmaydi
     }
     try {
       const st = await api<{ session_id: number; pair: Pair | null; left_ms: number; score: number; combo: number }>("/v1/games/oldin/start", { method: "POST" });
@@ -139,7 +132,7 @@ export function OldinPage() {
     setPicked(which);
     try {
       const r = await api<Answer>(`/v1/games/${sid}/answer`, { body: { pick: which } });
-      deadline.current = null; // izoh o'qilayotganda soat to'xtaydi
+      deadline.current = null; // izoh o‘qilayotganda soat to‘xtaydi
       setLeft(r.left_ms);
       setAns(r);
       setScore(r.score);
@@ -173,56 +166,36 @@ export function OldinPage() {
   }
 
   async function quit() {
-    if (phase === "play" && !(await confirmDialog("O‘yinni to‘xtatasizmi? Keyin davom ettirishingiz mumkin."))) return;
+    if (!(await confirmDialog("O‘yinni to‘xtatasizmi? Keyin davom ettirishingiz mumkin."))) return;
+    deadline.current = null;
+    void loadInfo();
     void reload();
-    navigate("/mashq", true);
+    setPhase("intro");
   }
-
-  if (!info) return <Loading />;
 
   // ---------- Kirish ----------
   if (phase === "intro") {
-    const round = info.rounds_today + (info.can_resume ? 0 : 1);
+    const round = info ? info.rounds_today + (info.can_resume ? 0 : 1) : 1;
     return (
-      <div className={cx(wrap, "stagger space-y-4 pb-[calc(var(--safe-bottom)+110px)] pt-[calc(var(--safe-top)+12px)]")}>
-        <button type="button" onClick={quit} aria-label="Yopish" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface-2"><Close size={20} /></button>
-        <div className="flex items-center gap-4">
-          <IconTile tone="sana" size={56}><Calendar size={26} /></IconTile>
-          <div>
-            <div className="text-[12px] font-bold uppercase tracking-[.1em] text-muted">Sana o‘yini</div>
-            <h1 className="text-[27px] font-extrabold tracking-tight text-ink">Qaysi biri oldin?</h1>
+      <Page title="Qaysi biri oldin?" sub="Ikki voqeadan avval bo‘lganini toping" art="glass">
+        {!info ? <Loading /> : (
+          <div className="grid gap-3">
+            <Tile className="p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <b className="text-[18px] font-extrabold">Bugungi XP</b>
+                <b className="text-[17px] font-extrabold tabular-nums">{info.xp_today} / {info.xp_cap}</b>
+              </div>
+              <Bar value={info.xp_today / info.xp_cap} className="mt-2.5" />
+              <p className="mt-2 text-[15px] text-muted">{round}-o‘yin: {roundNote(round)}</p>
+              <Btn onClick={begin} className="mb-1 mt-4">{info.can_resume ? "Davom ettirish" : "Boshlash"}</Btn>
+            </Tile>
+            <Head className="mt-5">Qanday o‘ynaladi</Head>
+            <Row icon={<Art name="glass" size={46} />} title={`${info.seconds} soniya, ${info.pairs} ta juftlik`} sub="Boshida oraliq 500 yil, oxirida 10 yildan kam" />
+            <Row icon={<Art name="bolt" size={46} />} title="Ketma-ket topsangiz, ochko oshadi" sub="3 ta to‘g‘ri javob ×2, 6 ta to‘g‘ri javob ×3" />
+            <Row icon={<Art name="book" size={46} />} title="Javobdan keyin soat to‘xtaydi" sub="Yillar va darslik betini bemalol o‘qing. Xatolar takrorlashga tushadi" />
           </div>
-        </div>
-        <Card className="space-y-3 p-5">
-          {[
-            [`${info.seconds} soniya, ${info.pairs} juftlik`, "Ikki voqeadan oldin bo‘lganini tanlang."],
-            ["Oraliq asta torayadi", "500 yildan boshlanib, oxirida 10 yildan kam farq."],
-            ["Seriya ochkoni oshiradi", "Ketma-ket 3 ta to‘g‘ri — ×2, 6 ta — ×3. Xato seriyani nolga tushiradi."],
-            ["Izoh paytida soat to‘xtaydi", "Javobdan keyin ikkala yil va darslik betini bemalol o‘qing."],
-            ["Xatolar takrorlashga tushadi", "Adashgan voqealar kunlik takrorlashda qaytadi."],
-          ].map(([t, d], i) => (
-            <div key={t} className="flex gap-3">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-peri-soft text-[12px] font-bold text-peri">{i + 1}</span>
-              <div><div className="text-[15px] font-semibold text-ink">{t}</div><div className="text-[13.5px] text-muted">{d}</div></div>
-            </div>
-          ))}
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-[14px]">
-            <span className="font-semibold text-ink">Bugungi XP</span>
-            <span className="font-bold text-ink">{info.xp_today} / {info.xp_cap}</span>
-          </div>
-          <Bar value={info.xp_today / info.xp_cap} className="mt-2" tone="bg-sana" />
-          <div className="mt-2 text-[12.5px] text-muted">{round}-raund · {roundNote(round)}</div>
-        </Card>
-        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface/95 backdrop-blur">
-          <div className={cx(wrap, "py-3 pb-[calc(var(--safe-bottom)+12px)]")}>
-            <button type="button" onClick={begin} className="w-full rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta active:scale-[.99]">
-              {info.can_resume ? "Davom ettirish" : "Boshlash"}
-            </button>
-          </div>
-        </div>
-      </div>
+        )}
+      </Page>
     );
   }
 
@@ -230,10 +203,8 @@ export function OldinPage() {
   if (phase === "count") {
     return (
       <div className="grid min-h-screen place-items-center">
-        <div className="relative grid place-items-center">
-          <span key={`r${count}`} className="absolute h-40 w-40 animate-okring rounded-full border-4 border-sana" />
-          <div key={count} className="animate-count text-[104px] font-extrabold leading-none tracking-tight text-ink">{count}</div>
-        </div>
+        <Sky quiet />
+        <div key={count} className="relative z-[1] animate-pop text-[150px] font-black leading-none text-white">{count}</div>
       </div>
     );
   }
@@ -241,117 +212,79 @@ export function OldinPage() {
   // ---------- Natija ----------
   if (phase === "result" && result) {
     return (
-      <div className={cx(wrap, "stagger space-y-4 pb-[calc(var(--safe-bottom)+120px)] pt-[calc(var(--safe-top)+24px)]")}>
-        <div className="relative text-center">
-          {result.accuracy >= 80 && result.answered >= 5 && <Confetti />}
-          <div className="text-[12px] font-bold uppercase tracking-[.12em] text-muted">Qaysi biri oldin? · {result.round}-raund</div>
-          <div className="mt-2 text-[56px] font-extrabold leading-none tracking-tight text-ink"><CountUp value={result.score} duration={1100} /></div>
-          <div className="text-[14px] text-muted">ochko</div>
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {[["To‘g‘ri", result.correct, "text-success"], ["Xato", result.wrong, "text-danger"],
-            ["Aniqlik", `${result.accuracy}%`, "text-ink"], ["Seriya", result.best_combo, "text-ink"]].map(([l, v, c]) => (
-            <Card key={String(l)} className="p-3 text-center">
-              <div className={cx("text-[20px] font-extrabold", String(c))}>{v}</div>
-              <div className="text-[11.5px] font-medium text-muted">{l}</div>
-            </Card>
-          ))}
-        </div>
-        <Card className="p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[15px] font-bold text-ink">+{result.xp} XP</span>
-            <span className="text-[13px] text-muted">bugun {result.xp_today} / {result.xp_cap}</span>
-          </div>
-          <div className="mt-1 text-[12.5px] text-muted">{result.xp_note}</div>
-          <Bar value={result.xp_today / result.xp_cap} className="mt-2" tone="bg-sana" />
-        </Card>
-
-        {result.mistakes.length > 0 && (
+      <Reward closed={result.gems > 0} closedSub={`${result.correct} ta to‘g‘ri javob uchun`} party={result.accuracy >= 60 && result.answered >= 3}
+        image={result.accuracy >= 60 ? "bolt" : "glass"} title={result.accuracy >= 80 && result.answered >= 5 ? "Zo‘r natija!" : "O‘yin tugadi"}
+        sub={`${fmt(result.score)} ochko. ${result.answered} juftlikdan ${result.correct} tasi to‘g‘ri, eng uzun seriya ${result.best_combo} ta.`}
+        gains={[
+          { art: "bolt", value: result.xp, prefix: "+", label: "XP" },
+          ...(result.gems > 0 ? [{ art: "gem" as const, value: result.gems, prefix: "+", label: "olmos" }] : []),
+          { art: "target", value: result.accuracy, suffix: "%", label: "aniqlik" },
+        ]}
+        extra={result.xp < 1 || result.xp_today >= result.xp_cap ? <p className="text-[15px] font-medium">{result.xp_note}</p> : undefined}
+        actions={<>
+          <Btn onClick={() => { void loadInfo(); setPhase("intro"); }}>Yana o‘ynash</Btn>
+          <Btn tone="plain" onClick={() => navigate("/", true)}>Bosh sahifa</Btn>
+        </>}
+        below={result.mistakes.length > 0 && (
           <>
-            <div className="flex items-end justify-between px-1 pt-2">
-              <h2 className="text-[18px] font-bold text-ink">Xato qilingan juftliklar</h2>
-              <Pill className="bg-danger-soft text-danger">takrorlashga qo‘shildi</Pill>
-            </div>
-            {result.mistakes.map((m, i) => (
-              <Card key={i} className="divide-y divide-line overflow-hidden">
-                {(["a", "b"] as const).map((w) => (
-                  <div key={w} className="flex items-start gap-3 p-3.5">
-                    <span className={cx("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full",
-                      m.earlier === w ? "bg-success text-on-success" : m.picked === w ? "bg-danger text-white" : "bg-surface-2 text-muted")}>
-                      {m.earlier === w ? <Check size={14} /> : m.picked === w ? <Cross size={14} /> : null}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[14.5px] font-semibold leading-snug text-ink">{m[w].title}</div>
-                      <div className="text-[13px] font-bold text-ink-2">{m[w].year}</div>
-                      <div className="text-[12px] text-muted">{m[w].source}</div>
+            <Head right={<Tag tone="red">takrorlashga tushdi</Tag>}>Xatolar</Head>
+            <div className="mt-3.5 grid gap-3">
+              {result.mistakes.map((m, i) => (
+                <Tile key={i} className="px-3.5 py-1.5">
+                  {(["a", "b"] as const).map((w) => (
+                    <div key={w} className="flex gap-3 border-line py-2.5 [&+&]:border-t">
+                      <span className={cx("mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[9px] text-white", m.earlier === w ? "bg-[#128a52]" : "bg-[#d8312f]")}>
+                        {m.earlier === w ? <Check size={16} /> : <Cross size={16} />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[16px] font-bold leading-snug">{m[w].title}</div>
+                        <div className="mt-0.5 text-[15px] leading-snug text-muted"><b className="font-extrabold text-ink">{m[w].year}</b>. {m[w].source}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </Card>
-            ))}
+                  ))}
+                </Tile>
+              ))}
+            </div>
           </>
-        )}
-
-        <div className="fixed inset-x-0 bottom-0 border-t border-line bg-surface/95 backdrop-blur">
-          <div className={cx(wrap, "grid grid-cols-2 gap-3 py-3 pb-[calc(var(--safe-bottom)+12px)]")}>
-            <button type="button" onClick={() => navigate("/mashq", true)} className="rounded-full border border-line-strong bg-surface py-3.5 text-[15px] font-bold text-ink">Mashq</button>
-            <button type="button" onClick={() => { void loadInfo(); setPhase("intro"); }}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-cta py-3.5 text-[15px] font-bold text-on-cta"><Refresh size={17} /> Qayta o‘ynash</button>
-          </div>
-        </div>
-      </div>
+        )} />
     );
   }
 
-  // ---------- O'yin ----------
-  if (!pair) return <Loading />;
+  // ---------- O‘yin ----------
+  if (!pair || !info) return <Loading />;
   const secs = Math.ceil(left / 1000);
   return (
-    <div className="min-h-screen pb-[calc(var(--safe-bottom)+110px)]">
-      <div className={cx(wrap, "sticky top-0 z-10 space-y-2 bg-canvas/90 pb-3 pt-[calc(var(--safe-top)+12px)] backdrop-blur")}>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={quit} aria-label="Yopish" className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface-2"><Close size={20} /></button>
-          <span className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[15px] font-extrabold tabular-nums",
-            secs <= 10 ? "animate-pulse bg-danger-soft text-danger" : "bg-surface text-ink shadow-soft")}>
-            <Clock size={16} /> {secs}s
-          </span>
-          {!deadline.current && ans && <span className="text-[12px] font-semibold text-muted">soat to‘xtagan</span>}
-          <span className="flex-1" />
-          {mult > 1 && <span key={mult} className="animate-pop rounded-full bg-peach px-2.5 py-1 text-[13px] font-extrabold text-white">×{mult}</span>}
-          <span className="relative text-[18px] font-extrabold tabular-nums text-ink">
-            <span key={score} className="inline-block animate-pop">{score}</span>
-          </span>
+    <div className="flex min-h-[100dvh] flex-col">
+      <Sky quiet />
+      <div className={cx(WRAP, "relative z-[1] flex items-center gap-2 px-3.5 pb-1 pt-[calc(var(--safe-top)+12px)]")}>
+        <CloseBtn onClick={quit} />
+        <div className="tile3 flex h-11 min-w-0 flex-1 items-center gap-1.5 !rounded-full pl-1.5 pr-3.5" role="timer">
+          <Art name="glass" size={32} />
+          <Bar value={left / (info.seconds * 1000)} tone={secs <= 10 ? "red" : undefined} className="flex-1" />
+          <b className={cx("w-7 text-right text-[17px] font-extrabold tabular-nums", secs <= 10 && "text-danger")}>{secs}</b>
         </div>
-        <Bar value={left / (info.seconds * 1000)} tone={secs <= 10 ? "bg-danger" : "bg-sana"} className="h-1.5" />
+        <Chip art="bolt" label={`${score} ochko`}><CountUp value={score} /></Chip>
       </div>
-
-      <div className={cx(wrap, "space-y-3")}>
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[13px] font-bold uppercase tracking-[.1em] text-muted">Qaysi biri oldin bo‘lgan?</span>
-          <span className="text-[13px] font-bold tabular-nums text-muted">{pair.index}/{pair.total}</span>
-        </div>
-        <div key={pair.index} className="stagger space-y-3">
-          <div><EventCard side={pair.a} which="a" ans={ans} picked={picked} disabled={busy || !!ans} onPick={() => pick("a")} /></div>
-          <div className="text-center text-[12px] font-bold uppercase tracking-[.2em] text-faint">yoki</div>
-          <div><EventCard side={pair.b} which="b" ans={ans} picked={picked} disabled={busy || !!ans} onPick={() => pick("b")} /></div>
-        </div>
-        {ans && (
-          <div className={cx("animate-rise text-center text-[15px] font-bold", ans.correct ? "text-success" : "text-danger")}>
-            {ans.correct ? `To‘g‘ri! +${ans.points}${ans.multiplier > 1 ? ` (×${ans.multiplier})` : ""}` : "Xato — seriya nolga tushdi"}
-          </div>
-        )}
-      </div>
-
-      {ans && (
-        <div className="fixed inset-x-0 bottom-0 z-20 animate-sheet-up border-t border-line bg-surface/95 backdrop-blur">
-          <div className={cx(wrap, "py-3 pb-[calc(var(--safe-bottom)+12px)]")}>
-            <button type="button" disabled={busy} onClick={next}
-              className="w-full rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta active:scale-[.99] disabled:opacity-60">
-              {ans.last || left <= 0 ? "Natijani ko‘rish" : "Keyingi"}
-            </button>
+      <div className={cx(WRAP, "relative z-[1] flex flex-1 flex-col px-4 pb-[calc(var(--safe-bottom)+20px)]")}>
+        <h1 className="flex items-center justify-center gap-2.5 py-3 text-center text-[27px] font-black leading-tight tracking-[-.4px] text-white">
+          Qaysi biri oldin?{mult > 1 && <span key={mult} className="animate-pop rounded-xl bg-gold px-2.5 py-0.5 text-[20px] text-gold-ink">×{mult}</span>}
+        </h1>
+        <div key={pair.index} className="relative flex max-h-[560px] flex-1 animate-rise flex-col gap-[18px]">
+          <EventCard side={pair.a} which="a" ans={ans} picked={picked} disabled={busy || !!ans} onPick={() => pick("a")} />
+          <EventCard side={pair.b} which="b" ans={ans} picked={picked} disabled={busy || !!ans} onPick={() => pick("b")} />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 z-[3] -translate-x-1/2 -translate-y-1/2">
+            <span key={ans ? "x" : "y"} className={cx("grid h-[58px] w-[58px] place-items-center rounded-full text-[17px] font-black",
+              !ans ? "bg-white text-[#12213f] shadow-[0_5px_0_#b9c9e3]" : ans.correct ? "animate-pop bg-[#128a52] text-white shadow-[0_5px_0_#0a6139]" : "animate-pop bg-[#d8312f] text-white shadow-[0_5px_0_#971a1c]")}>
+              {!ans ? "yoki" : ans.correct ? `+${ans.points}` : <Cross size={28} />}
+            </span>
+            {ans?.correct && <Confetti pieces={26} />}
           </div>
         </div>
-      )}
+        <div className="mt-[22px] min-h-[64px]">
+          {ans ? <Btn disabled={busy} onClick={next} className="animate-rise">{ans.last || left <= 0 ? "Yakunlash" : "Keyingi juftlik"}</Btn>
+            : <p className="pt-3 text-center text-[16px] font-semibold tabular-nums text-white">{pair.index}/{pair.total}-juftlik</p>}
+        </div>
+      </div>
     </div>
   );
 }

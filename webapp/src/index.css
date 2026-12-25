@@ -1,156 +1,187 @@
 /* =====================================================================
-   Kirish nuqtasi: Tailwind + eski uslublar (legacy qatlamida).
-   Qatlamlar tartibi: Tailwind utilitylari eski CSS'dan ustun turadi, shuning uchun
-   yangi (Tailwind) sahifalar eski klasslar bilan to'qnashmaydi.
+   DIZAYN TIZIMI: "Orollar" (kunduzgi) va "Tungi xarita" (tungi).
+   Ranglar styles.css :root da; bu yerda Tailwind nomlari, hajmli (3D) qismlar va harakat.
+   Batafsil: docs/dizayn.md
+   Qatlamlar: Tailwind utilitylari legacy (admin) uslublaridan ustun turadi.
    ===================================================================== */
 @layer theme, base, legacy, components, utilities;
+@import "@fontsource-variable/rubik";
 @import "tailwindcss";
 @import "./styles.css" layer(legacy);
 
-/* Mezon uslubidagi dizayn tokenlari (docs/mezon-tahlili.md → "Dizayn tizimi").
-   Qiymatlar styles.css :root'dagi CSS o'zgaruvchilaridan olinadi — qorong'i mavzu
-   ham avtomatik ishlaydi. Misol: bg-canvas, text-ink, text-muted, rounded-card. */
+/* Misol: bg-panel, text-ink, text-muted, bg-track. Tungi rejim avtomatik ishlaydi */
 @theme inline {
   --font-sans: var(--font);
-  --font-reading: var(--reading);
 
   --color-canvas: var(--bg);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-panel: var(--panel);
+  --color-edge: var(--edge);
+  --color-track: var(--track);
+  --color-sheet: var(--sheet);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
   --color-ink: var(--text);
   --color-ink-2: var(--text-2);
   --color-muted: var(--muted);
-  --color-faint: var(--faint);
 
-  --color-cta: var(--primary);
-  --color-cta-hover: var(--primary-hover);
-  --color-on-cta: var(--on-primary);
-  --color-peri: var(--primary-text);
-  --color-peri-soft: var(--primary-soft);
-  --color-peach: var(--accent);
-  --color-peach-soft: var(--accent-soft);
+  --color-brand: var(--primary);
+  --color-link: var(--primary-text);
+  --color-link-soft: var(--primary-soft);
+  --color-gold: #ffc71f;
+  --color-gold-ink: #4a2b00;
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
-  --color-on-success: var(--on-success);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-
-  /* Bo'limlar ranglari: Yillar, Shaxslar, Atamalar, Joylar, Urushlar, Asarlar */
-  --color-sana: var(--c-sana);       --color-sana-soft: var(--c-sana-soft);
-  --color-shaxs: var(--c-shaxs);     --color-shaxs-soft: var(--c-shaxs-soft);
-  --color-atama: var(--c-atama);     --color-atama-soft: var(--c-atama-soft);
-  --color-joy: var(--c-joy);         --color-joy-soft: var(--c-joy-soft);
-  --color-urush: var(--c-urush);     --color-urush-soft: var(--c-urush-soft);
-  --color-asar: var(--c-asar);       --color-asar-soft: var(--c-asar-soft);
-
-  --radius-card: 22px;
-  --radius-tile: 16px;
-  --shadow-soft: 0 1px 0 rgba(15, 27, 51, .03), 0 18px 32px -24px rgba(15, 27, 51, .28);
-  --shadow-lift: 0 22px 36px -22px rgba(15, 27, 51, .35);
-}
-
-@layer base {
-  /* Tailwind ro'yxat belgilarini olib tashlaydi — eski sahifalar uchun qaytaramiz */
-  :where(.legacy-list) ol, :where(.sheet, .card, .err-list) ol { list-style: decimal; }
-  :where(.sheet, .card, .err-list) ul { list-style: disc; }
 }
 
 /* Telegram safe-area: Telegram ilovasi beradigan o'zgaruvchilar (bo'lmasa — 0) */
 :root {
   --safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
   --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  --nav: calc(var(--safe-bottom) + 78px);
+  --isl: min(318px, 82vw, 38vh);
 }
 
-/* Sahifa foni: tepada yumshoq peri, pastda iliq shaftoli (Mezon, lekin xotirjam) */
-@utility bg-sky {
-  background:
-    radial-gradient(90% 40% at 50% -10%, color-mix(in srgb, var(--primary-soft) 90%, transparent) 0%, transparent 70%),
-    radial-gradient(70% 30% at 100% 105%, color-mix(in srgb, var(--accent-soft) 70%, transparent) 0%, transparent 70%),
-    var(--bg);
-  background-attachment: fixed;
+@layer base {
+  html { background: var(--bg); }
+  #root { overflow-x: clip; } /* konfetti yon tomonga surilish bermasin */
+  img { user-select: none; -webkit-user-drag: none; }
+  button { touch-action: manipulation; }
+  button:focus-visible, a:focus-visible { outline: 3px solid #ffc71f; outline-offset: 3px; }
 }
 
 /* =====================================================================
-   HARAKAT TIZIMI (docs/mezon-tahlili.md → "Animatsiyalar").
-   Uch qatlam: kirish (rise, pop, page), feedback (okring, shake, float-up),
-   doimiy "hayot" (breathe). Hammasi CSS — kutubxonasiz.
-   Ishlatish: className="animate-pop", "stagger" (bolalari birin-ketin chiqadi).
+   HAJMLI QISMLAR
+   ===================================================================== */
+@layer components {
+  /* Plitka: qirrasi va ustidagi yorug' chizig'i bor panel */
+  .tile3 { background: var(--panel); color: var(--text); border-radius: 22px; box-shadow: 0 5px 0 var(--edge), inset 0 2px 0 var(--hi); }
+  .press { transition: transform .1s; }
+  .press:active:not(:disabled) { transform: translateY(4px); }
+
+  /* Tugma: bosilganda pastga cho'kadi */
+  .btn3 {
+    --a: #ffda45; --b: #ffbf12; --e: #d18a00; --c: #4a2b00; --h: rgba(255, 255, 255, .65);
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 58px; padding: 10px 18px;
+    border-radius: 20px; font-weight: 800; font-size: 19px; line-height: 1.15; color: var(--c); text-align: center;
+    background: linear-gradient(var(--a), var(--b)); box-shadow: 0 6px 0 var(--e), inset 0 3px 0 var(--h);
+    transition: transform .08s, box-shadow .08s, filter .2s;
+  }
+  .btn3:active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--e), inset 0 3px 0 var(--h); }
+  .btn3:disabled { filter: saturate(.35); opacity: .6; }
+  .btn3.sm { min-height: 46px; font-size: 16px; border-radius: 16px; padding: 8px 16px; }
+  .btn3.blue { --a: #4a8bff; --b: #2566f0; --e: #1746b4; --c: #fff; --h: rgba(255, 255, 255, .35); }
+  .btn3.green { --a: #2fce80; --b: #12a45f; --e: #0c7d48; --c: #fff; --h: rgba(255, 255, 255, .35); }
+  .btn3.red { --a: #ff6a6c; --b: #e5383b; --e: #a11d22; --c: #fff; --h: rgba(255, 255, 255, .35); }
+  .btn3.plain { --a: var(--panel); --b: var(--panel); --e: var(--edge); --c: var(--text); --h: var(--hi); }
+
+  /* Ko'rsatkich chizig'i */
+  .bar3 { height: 16px; border-radius: 8px; background: var(--track); overflow: hidden; position: relative; }
+  .bar3 > i {
+    position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: linear-gradient(#ffd93b, #ffb40a);
+    transition: width .7s cubic-bezier(.3, 1.3, .5, 1);
+  }
+  .bar3 > i::after { content: ""; position: absolute; left: 7px; right: 7px; top: 3px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .6); }
+  .bar3.green > i { background: linear-gradient(#3edc8b, #16b469); }
+  .bar3.blue > i { background: linear-gradient(#6ba4ff, #2f6ff2); }
+  .bar3.red > i { background: linear-gradient(#ff8583, #e5383b); }
+  .bar3.thin { height: 10px; }
+  .bar3.thin > i::after { top: 2px; height: 2px; }
+
+  /* Rangli karta (o'yin turlari, "Qaysi biri oldin?") */
+  .hue { color: #fff; background: linear-gradient(var(--a), var(--b)); box-shadow: 0 6px 0 var(--e), inset 0 3px 0 rgba(255, 255, 255, .35); }
+  .hue.orange { --a: #f0701f; --b: #d94a14; --e: #a03208; }
+  .hue.pink { --a: #f7527f; --b: #dd2c46; --e: #9d1830; }
+  .hue.blue { --a: #4283fb; --b: #2566f0; --e: #1746b4; }
+  .hue.violet { --a: #7c6bff; --b: #5a45ea; --e: #3929ae; }
+  .hue.teal { --a: #0c8a92; --b: #08707a; --e: #064f57; }
+  .hue.green { --a: #14935a; --b: #0b7d49; --e: #075a34; }
+
+  /* Osmon foni */
+  .sky3 { position: fixed; inset: 0; background: var(--sky); overflow: hidden; }
+  .sky3.quiet { background: var(--sky-quiet); }
+  .sky3 .cl { position: absolute; pointer-events: none; }
+  .sky3 .stars { display: none; position: absolute; inset: 0; background: radial-gradient(circle, #fff 1.2px, transparent 1.8px) 12px 18px/92px 118px, radial-gradient(circle, #bfb3ff 1px, transparent 1.6px) 50px 70px/74px 96px; }
+  [data-theme="dark"] .sky3 .stars { display: block; }
+  .sky3.quiet .stars { opacity: .22; }
+  [data-theme="dark"] .sky3 .cl { opacity: .28; }
+
+  /* Orollar aylanmasi (Bosh sahifa, kunduzgi) */
+  .car { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; position: relative; }
+  .car::-webkit-scrollbar { display: none; }
+  .car > div { flex: 0 0 100%; min-width: 0; padding-bottom: 6px; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; }
+  .isl { width: var(--isl); margin: -14px 0 -22px; animation: fl 4.5s ease-in-out infinite; }
+  .shade { width: 170px; height: 20px; border-radius: 50%; background: rgba(5, 42, 100, .24); }
+
+  /* Savol variantlari */
+  .opt3 { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 13px; padding: 10px 14px; text-align: left; font-weight: 600; font-size: 17px; line-height: 1.28; transition: transform .1s, opacity .2s; }
+  .opt3 > i { font-style: normal; flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; background: var(--sheet); color: var(--muted); }
+  .opt3.sel { box-shadow: 0 5px 0 #1746b4, inset 0 0 0 3px #2f6ff2; }
+  .opt3.sel > i { background: #2f6ff2; color: #fff; }
+  .opt3.ok { background: #128a52; color: #fff; box-shadow: 0 5px 0 #0a6139, inset 0 2px 0 #46cd8c; }
+  .opt3.no { background: #d8312f; color: #fff; box-shadow: 0 5px 0 #971a1c, inset 0 2px 0 #ff8583; }
+  .opt3.ok > i, .opt3.no > i { background: rgba(255, 255, 255, .24); color: #fff; }
+  .opt3.off { opacity: .55; }
+
+  /* Javobdan keyingi varaq */
+  .fb3 { position: fixed; inset: auto 0 0; z-index: 20; border-radius: 30px 30px 0 0; color: #fff; animation: up .45s cubic-bezier(.2, 1.25, .4, 1); }
+  .fb3::after { content: ""; position: absolute; left: 0; right: 0; top: 99%; height: 60px; background: inherit; }
+  .fb3.y { background: #0b7d49; }
+  .fb3.n { background: #b8262c; }
+
+  .rays { position: absolute; left: 50%; top: 40%; width: 900px; height: 900px; margin: -450px; background: repeating-conic-gradient(rgba(255, 214, 72, .34) 0 11deg, transparent 0 24deg); mask: radial-gradient(#000, transparent 62%); animation: sp 26s linear infinite; pointer-events: none; }
+  .me3 { background: linear-gradient(#ffda45, #ffc01a); color: #4a2b00; box-shadow: 0 5px 0 #d18a00, inset 0 2px 0 rgba(255, 255, 255, .7); }
+
+  /* Test, imtihon, o'yin paytida pastki menyu yashiriladi */
+  body.hide-nav .app-nav { display: none; }
+}
+
+/* =====================================================================
+   HARAKAT. Uch qatlam: kirish (inn, pop, up), javob (shake, float-up, konfetti),
+   doimiy (fl — orol, wob — sandiq, hop — ko'rsatkich).
    ===================================================================== */
 @theme {
-  --ease-out-soft: cubic-bezier(.2, .8, .2, 1);
-  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
-
-  --animate-rise: rise .55s cubic-bezier(.2, .8, .2, 1) both;
-  --animate-page: page .32s cubic-bezier(.2, .8, .2, 1) both;
-  --animate-pop: pop .45s cubic-bezier(.34, 1.56, .64, 1) both;
-  --animate-shake: shake .42s ease-in-out both;
-  --animate-okring: okring .7s ease-out both;
-  --animate-float-up: float-up 1.1s cubic-bezier(.2, .8, .2, 1) both;
-  --animate-sheet-up: sheet-up .38s cubic-bezier(.2, .8, .2, 1) both;
-  --animate-flip-in: flip-in .5s cubic-bezier(.2, .8, .2, 1) both;
-  --animate-breathe: breathe 2.6s ease-in-out infinite;
-  --animate-count: count .7s cubic-bezier(.2, .8, .2, 1) both;
+  --animate-rise: inn .4s cubic-bezier(.2, .9, .3, 1) backwards;
+  --animate-enter: fade .25s ease-out backwards;
   --animate-fade: fade .3s ease-out both;
-  /* Sahifa almashishi: backwards — tugagach qatlam (stacking context) qolmaydi, varaqlar menyudan yuqorida turadi */
-  --animate-enter: fade .3s ease-out backwards;
-  --animate-glow: glow 1.6s ease-out both;
-  --animate-grow: grow .7s cubic-bezier(.2, .8, .2, 1) both;
-
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-  @keyframes page { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 70% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
-  @keyframes shake {
-    0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); }
-    60% { transform: translateX(-4px); } 80% { transform: translateX(3px); }
-  }
-  @keyframes okring { from { opacity: .7; transform: scale(.9); } to { opacity: 0; transform: scale(1.45); } }
-  @keyframes float-up {
-    0% { opacity: 0; transform: translateY(6px) scale(.8); } 25% { opacity: 1; transform: translateY(-6px) scale(1.08); }
-    100% { opacity: 0; transform: translateY(-46px) scale(1); }
-  }
-  @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-  @keyframes flip-in { from { opacity: .3; transform: perspective(900px) rotateY(-80deg); } to { opacity: 1; transform: perspective(900px) rotateY(0); } }
-  @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14) rotate(-4deg); } }
-  @keyframes count { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: scale(1); } }
-  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-  @keyframes glow {
-    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 45%, transparent); }
-    100% { box-shadow: 0 0 0 14px transparent; }
-  }
+  --animate-pop: pop .5s cubic-bezier(.3, 1.6, .5, 1) both;
+  --animate-shake: shake .4s ease-in-out both;
+  --animate-float-up: float-up 1.1s cubic-bezier(.2, .8, .2, 1) both;
+  --animate-sheet-up: up .45s cubic-bezier(.2, 1.1, .4, 1) both;
+  --animate-flip-in: flip-in .45s cubic-bezier(.2, .8, .2, 1) both;
+  --animate-fl: fl 4.5s ease-in-out infinite;
+  --animate-wob: wob 1.7s infinite;
+  --animate-hop: hop 1.1s ease-in-out infinite;
+  --animate-open: open .6s cubic-bezier(.3, 1.6, .5, 1) both;
 }
+@keyframes inn { from { transform: translateY(16px); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } }
+@keyframes up { from { transform: translateY(100%); } }
+@keyframes open { from { transform: scale(.82, .7); } }
+@keyframes load { from { transform: scaleX(.06); } to { transform: scaleX(.92); } }
+@keyframes sp { to { transform: rotate(1turn); } }
+@keyframes fl { 50% { transform: translateY(-10px); } }
+@keyframes hop { 50% { transform: translateY(-8px); } }
+@keyframes shake { 20% { transform: translateX(-9px); } 45% { transform: translateX(8px); } 70% { transform: translateX(-5px); } }
+@keyframes wob { 0%, 60%, 100% { transform: none; } 66% { transform: rotate(-5deg) scale(1.03); } 74% { transform: rotate(5deg) scale(1.05); } 82% { transform: rotate(-4deg); } 90% { transform: rotate(2deg); } }
+@keyframes flip-in { from { opacity: .3; transform: perspective(900px) rotateY(-80deg); } }
+@keyframes float-up { 0% { opacity: 0; transform: translateY(6px) scale(.8); } 25% { opacity: 1; transform: translateY(-6px) scale(1.08); } 100% { opacity: 0; transform: translateY(-46px); } }
 
-/* Bolalar birin-ketin ko‘tarilib chiqadi (Mezon: sahifa bloklari) */
+/* Bolalar birin-ketin ko'tarilib chiqadi. backwards: tugagach transform bosilish effektiga xalaqit bermaydi */
 @utility stagger {
-  & > * { animation: rise .55s cubic-bezier(.2, .8, .2, 1) backwards; } /* backwards: tugagach transform bosilish effektiga xalaqit bermaydi */
-  & > *:nth-child(2) { animation-delay: 50ms; }
-  & > *:nth-child(3) { animation-delay: 100ms; }
-  & > *:nth-child(4) { animation-delay: 150ms; }
-  & > *:nth-child(5) { animation-delay: 200ms; }
-  & > *:nth-child(6) { animation-delay: 250ms; }
-  & > *:nth-child(7) { animation-delay: 300ms; }
-  & > *:nth-child(8) { animation-delay: 340ms; }
-  & > *:nth-child(n+9) { animation-delay: 380ms; }
+  & > * { animation: inn .4s cubic-bezier(.2, .9, .3, 1) backwards; }
+  & > *:nth-child(2) { animation-delay: 45ms; }
+  & > *:nth-child(3) { animation-delay: 90ms; }
+  & > *:nth-child(4) { animation-delay: 135ms; }
+  & > *:nth-child(5) { animation-delay: 180ms; }
+  & > *:nth-child(n+6) { animation-delay: 220ms; }
 }
 
-/* Test, imtihon, o‘yin paytida pastki menyu yashiriladi */
-body.hide-nav .app-nav { display: none; }
-
-/* Telefonda "harakatni kamaytirish" yoqilgan bo‘lsa — animatsiyalar o‘chadi */
+/* Telefonda "harakatni kamaytirish" yoqilgan bo'lsa */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
-    animation-delay: 0ms !important; transition-duration: .01ms !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-/* Konfetti: har bo‘lakning yo‘nalishi va rangi CSS o‘zgaruvchilarida (components/motion.tsx) */
-@keyframes confetti {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); }
-}
-@utility animate-confetti { animation: confetti 1.4s cubic-bezier(.15, .7, .3, 1) both; }

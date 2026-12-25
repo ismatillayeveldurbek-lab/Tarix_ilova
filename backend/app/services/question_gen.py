@@ -132,22 +132,23 @@ def _when_q(f: Fact, by_shape: dict, kind_key: str) -> GenQuestion | None:
         return None
     key = f"{f.id}:{kind_key}"
     rng = _rng(key)
-    same_davr, other = [], []
-    for g, giv in by_shape.get(shape, []):
-        if g.id != f.id and _gap_ok(iv, giv, shape):
-            (same_davr if g.davr == f.davr else other).append((g, giv))
-    # Eng yaqin sanalardan tanlanadi: 484-yil yonida 1216, 1263, 1370 tursa — javob "yagona eski" bo'lib qoladi
+    # Eng yaqin sanalardan tanlanadi: 484-yil yonida 1216, 1263, 1370 tursa — javob "yagona eski" bo'lib qoladi.
+    # Yaqinidan boshlab, bir-biriga ham mos kelmaydigan 6 ta nomzod yig'amiz va shulardan 3 tasini olamiz.
     mid = (iv[0] + iv[1]) / 2
-    near = sorted(same_davr + other, key=lambda x: (abs((x[1][0] + x[1][1]) / 2 - mid), x[0].id))[:10]
-    rng.shuffle(near)
-    chosen: list[tuple[str, tuple[int, int]]] = []
-    for g, giv in near + sorted(same_davr + other, key=lambda x: x[0].id):
-        if len(chosen) == 3:
-            break
-        if all(_gap_ok(giv, c[1], shape) and _norm(g.sana_matn) != _norm(c[0]) for c in chosen):
-            chosen.append((g.sana_matn, giv))
-    if len(chosen) < 3:
-        return None
+    fits = [(g, giv) for g, giv in by_shape.get(shape, []) if g.id != f.id and _gap_ok(iv, giv, shape)]
+    fits.sort(key=lambda x: (abs((x[1][0] + x[1][1]) / 2 - mid), x[0].id))
+    near: list[tuple[str, tuple[int, int]]] = []
+    limit = 0.0
+    for g, giv in fits:
+        dist = abs((giv[0] + giv[1]) / 2 - mid)
+        if len(near) == 6 or (len(near) >= 3 and dist > limit):
+            break   # uchtasi topilgach, ancha uzoqdagilari kerak emas
+        if all(_gap_ok(giv, c[1], shape) and _norm(g.sana_matn) != _norm(c[0]) for c in near):
+            near.append((g.sana_matn, giv))
+            limit = max(50, 2 * dist)
+    chosen = rng.sample(near, 3) if len(near) >= 3 else []
+    if len(chosen) < 3 or (iv[0] < 0 and all(c[1][0] > 0 for c in chosen)):
+        return None   # yagona "mil. avv." variant javobni aytib qo'yadi
     difficulty = {"asr": 1, "ming": 1, "onyillik": 2, "oraliq": 2, "asr_qism": 2, "yil": 3, "kun": 3}[shape]
     text = f"Bu qaysi sanaga to‘g‘ri keladi?\n{f.nom}"
     return _assemble(key, f, "qachon", text, f.sana_matn, [c[0] for c in chosen], difficulty, asks_time=True)

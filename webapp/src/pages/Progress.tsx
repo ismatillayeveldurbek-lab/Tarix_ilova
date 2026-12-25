@@ -1,100 +1,74 @@
-import { useEffect, useState } from "react";
 import { CountUp } from "../components/CountUp";
-import { Check, ChevronRight, Target } from "../components/Icons";
-import { Bar, Card, IconTile, Screen, SectionTitle, cx } from "../components/kit";
+import { Art, Bar, Head, Page, Row, Tag, Tile, go } from "../components/kit";
 import { ProgressRing } from "../components/motion";
-import { Loading, toast } from "../components/ui";
-import { api } from "../lib/api";
-import { navigate } from "../lib/router";
-import { haptic } from "../lib/telegram";
+import { Loading } from "../components/ui";
 import type { Progress, TopicProgress } from "../lib/types";
+import { useApi } from "../lib/useApi";
+import { useState } from "react";
+import { ChevronRight } from "../components/Icons";
+import { cx } from "../components/kit";
+import { haptic } from "../lib/telegram";
 
-/** Foizga qarab rang: qizil < 40 ≤ shaftoli < 80 ≤ yashil */
-const level = (p: number) => (p >= 80 ? { text: "text-success", bar: "bg-success", css: "var(--success)" }
-  : p >= 40 ? { text: "text-peach", bar: "bg-peach", css: "var(--accent)" }
-  : { text: "text-danger", bar: "bg-danger", css: "var(--danger)" });
-
-const open = (id: number) => { haptic.tap(); navigate(`/lesson?mode=topic&id=${id}`); };
+const tone = (p: number) => (p >= 80 ? "green" : p >= 40 ? undefined : "red") as "green" | "red" | undefined;
+const open = (id: number) => go(`/lesson?mode=topic&id=${id}`);
 
 function TopicRow({ t }: { t: TopicProgress }) {
-  const lv = level(t.percent);
   return (
-    <button type="button" onClick={() => open(t.id)}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-surface-2/60 active:bg-surface-2">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-[15px] font-semibold text-ink">{t.name}</span>
-          <span className={cx("text-[14px] font-bold tabular-nums", t.answered ? lv.text : "text-faint")}>{t.percent}%</span>
-        </div>
-        <Bar value={t.percent / 100} className="mt-2 h-1.5" tone={lv.bar} />
-        <div className="mt-1.5 text-[12.5px] text-muted">
-          {t.mastered}/{t.total} o‘zlashtirilgan
-          {t.accuracy !== null && <> · aniqlik {t.accuracy}%</>}
-          {t.answered === 0 && <> · hali boshlanmagan</>}
-        </div>
-      </div>
-      <ChevronRight size={18} className="shrink-0 text-faint" />
+    <button type="button" onClick={() => open(t.id)} className="press block w-full border-line py-3 text-left [&+&]:border-t">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-[16px] font-bold leading-snug">{t.name}</span>
+        <b className="text-[16px] font-extrabold tabular-nums">{t.percent}%</b>
+      </span>
+      {t.answered > 0 && <Bar thin value={t.percent / 100} tone={tone(t.percent)} className="mt-2" />}
+      <span className="mt-1.5 block text-[14px] text-muted">
+        {t.answered === 0 ? `${t.total} ta savol, hali boshlanmagan` : `${t.total} ta savoldan ${t.mastered} tasi${t.accuracy !== null ? `, aniqlik ${t.accuracy}%` : ""}`}
+      </span>
     </button>
   );
 }
 
-export function ProgressPage() {
-  const [data, setData] = useState<Progress | null>(null);
-  useEffect(() => { api<Progress>("/progress").then(setData).catch((e) => toast(e.message, "error")); }, []);
-  if (!data) return <Loading />;
-  const lv = level(data.overall);
-
+/** Davr: bosilganda mavzulari ochiladi (bitta davrda 100 dan ortiq mavzu bo‘lishi mumkin) */
+function Period({ g }: { g: Progress["periods"][number] }) {
+  const [show, setShow] = useState(false);
+  // Avval boshlanganlari, keyin qolganlari
+  const topics = [...g.topics].sort((a, b) => Number(b.answered > 0) - Number(a.answered > 0));
   return (
-    <Screen>
-      <Card className="flex items-center gap-5 p-5">
-        <ProgressRing value={data.overall / 100} size={104} stroke={9} tone={lv.css}>
-          <span className="text-[26px] font-extrabold tabular-nums text-ink"><CountUp value={data.overall} suffix="%" /></span>
+    <Tile className="px-4">
+      <button type="button" aria-expanded={show} onClick={() => { haptic.select(); setShow(!show); }} className="block w-full py-3.5 text-left">
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 text-[17.5px] font-extrabold leading-snug">{g.name}</span>
+          <b className="text-[17px] font-extrabold tabular-nums">{g.percent}%</b>
+          <ChevronRight size={20} className={cx("text-muted transition-transform duration-300", show && "rotate-90")} />
+        </span>
+        <Bar value={g.percent / 100} tone="green" className="mt-2.5" />
+        <span className="mt-2 block text-[14.5px] text-muted">{g.topics.length} mavzu, {g.topics.filter((t) => t.answered > 0).length} tasi boshlangan</span>
+      </button>
+      {show && <div className="border-t-2 border-line pb-1">{topics.map((t) => <TopicRow key={t.id} t={t} />)}</div>}
+    </Tile>
+  );
+}
+
+export function ProgressPage() {
+  const { data, error } = useApi<Progress>("/progress");
+  if (!data) return <Page title="O‘zlashtirish" art="target">{error ? <p className="py-8 text-center text-muted">{error}</p> : <Loading />}</Page>;
+  return (
+    <Page title="O‘zlashtirish" sub={`${data.total} ta savoldan ${data.mastered} tasiga oxirgi javobingiz to‘g‘ri`} art="target">
+      <div className="flex justify-center py-2">
+        <ProgressRing value={data.overall / 100} size={168} stroke={18} tone={data.overall >= 80 ? "#16b469" : "#ffc71f"}>
+          <div><div className="text-[42px] font-black leading-none tabular-nums"><CountUp value={data.overall} />%</div><div className="mt-1 text-[15px] text-muted">umumiy</div></div>
         </ProgressRing>
-        <div className="min-w-0">
-          <div className="text-[12px] font-bold uppercase tracking-[.12em] text-muted">Natijalar</div>
-          <h1 className="text-[24px] font-extrabold tracking-tight text-ink">O‘zlashtirish</h1>
-          <div className="text-[13.5px] text-muted">{data.mastered} / {data.total} savolga oxirgi javobingiz to‘g‘ri</div>
-        </div>
-      </Card>
-
-      {data.weak.length > 0 ? (
-        <Card className="overflow-hidden border-danger/30">
-          <div className="flex items-center gap-3 px-4 pt-4">
-            <IconTile tone="danger" size={40}><Target size={19} /></IconTile>
-            <div>
-              <div className="text-[16px] font-bold text-ink">Zaif mavzular</div>
-              <div className="text-[13px] text-muted">Aniqlik 70% dan past — mashq qilib mustahkamlang</div>
-            </div>
+      </div>
+      {data.weak.length > 0 && (
+        <>
+          <Head className="mt-6">Zaif mavzular</Head>
+          <p className="mt-1 px-1 text-[15px] text-muted">Aniqlik 70% dan past. Shu yerdan boshlang.</p>
+          <div className="mt-3.5 grid gap-3">
+            {data.weak.map((w) => <Row key={w.id} icon={<Art name="target" size={44} />} title={w.name} right={<Tag tone="red">{w.accuracy}%</Tag>} onClick={() => open(w.id)} />)}
           </div>
-          <div className="mt-2 divide-y divide-line">
-            {data.weak.map((w) => (
-              <button key={w.id} type="button" onClick={() => open(w.id)}
-                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-2/60 active:bg-surface-2">
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{w.name}</span>
-                <span className="rounded-full bg-danger-soft px-2.5 py-0.5 text-[13px] font-bold tabular-nums text-danger">{w.accuracy}%</span>
-                <ChevronRight size={18} className="text-faint" />
-              </button>
-            ))}
-          </div>
-        </Card>
-      ) : data.overall > 0 ? (
-        <Card className="flex items-center gap-3 p-4">
-          <IconTile tone="success"><Check size={20} /></IconTile>
-          <div className="text-[15px] font-semibold text-ink">Zaif mavzu yo‘q — barcha mavzularda aniqlik 70% dan yuqori</div>
-        </Card>
-      ) : null}
-
-      {data.periods.map((g) => (
-        <div key={g.id} className="space-y-2">
-          <SectionTitle right={<span className={level(g.percent).text}>{g.percent}%</span>}>{g.name}</SectionTitle>
-          <Card className="divide-y divide-line overflow-hidden">
-            {g.topics.map((t) => <TopicRow key={t.id} t={t} />)}
-          </Card>
-        </div>
-      ))}
-      <p className="px-2 text-center text-[12.5px] text-muted">
-        O‘zlashtirish — oxirgi javobi to‘g‘ri bo‘lgan savollar ulushi. Aniqlik — oxirgi 60 kundagi javoblar bo‘yicha.
-      </p>
-    </Screen>
+        </>
+      )}
+      <Head className="mt-8">Davrlar</Head>
+      <div className="mt-3.5 grid gap-3">{data.periods.map((g) => <Period key={g.id} g={g} />)}</div>
+    </Page>
   );
 }

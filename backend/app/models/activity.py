@@ -67,4 +67,5 @@ class LessonSession(Base):
     source: Mapped[str] = mapped_column(String(16), default="practice")
     question_ids: Mapped[list] = mapped_column(JSON, default=list)
     answered_ids: Mapped[list] = mapped_column(JSON, default=list)
+    correct_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

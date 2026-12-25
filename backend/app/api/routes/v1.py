@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, Session
 from app.models import Fact, GameSession, UserFactState
-from app.services import cards, game_oldin, srs, xp
+from app.services import cards, game_oldin, gems, srs, xp
 from app.services.rating import user_week_xp
 from app.services.cards import card_ok
 from app.services.facts import fact_path, fact_progress, get_daily_stat
@@ -164,5 +164,6 @@ async def oldin_next(sid: int, user: CurrentUser, session: Session) -> dict:
 async def oldin_finish(sid: int, user: CurrentUser, session: Session) -> dict:
     s = await _own_game(session, sid, user)
     res = await game_oldin.finish(session, user, s)
+    got = await gems.practice(session, user.id, res["correct"] // 2, f"oyin:{s.id}")
     await session.commit()
-    return res
+    return {**res, "gems": got}

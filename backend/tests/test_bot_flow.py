@@ -4,7 +4,7 @@ from datetime import datetime
 
 from aiogram import Bot
 from aiogram.client.session.base import BaseSession
-from aiogram.methods import AnswerCallbackQuery, EditMessageText, GetMe, SendMessage, TelegramMethod
+from aiogram.methods import AnswerCallbackQuery, EditMessageText, GetMe, SendMessage, SendPhoto, TelegramMethod
 from aiogram.types import CallbackQuery, Chat, InlineKeyboardMarkup, Message, Update, User as TgUser
 from sqlalchemy import func, select
 
@@ -42,6 +42,9 @@ class FakeSession(BaseSession):
     def texts(self):
         return [r.text for r in self.requests if isinstance(r, (SendMessage, EditMessageText))]
 
+    def captions(self):
+        return [r.caption for r in self.requests if isinstance(r, SendPhoto)]
+
     def last_markup(self):
         for r in reversed(self.requests):
             if isinstance(r, (SendMessage, EditMessageText)) and r.reply_markup is not None:
@@ -77,12 +80,12 @@ async def test_full_quiz_flow():
     bot, fake, dp = await setup()
 
     await dp.feed_update(bot, msg("/start"))
-    assert "Tarix — milliy sertifikatga tayyorgarlik" in fake.texts()[-1]
+    assert "Tarix — milliy sertifikatga tayyorgarlik" in fake.captions()[-1]   # rasmli salom
+    assert "menyu" in fake.texts()[-1]
 
-    await dp.feed_update(bot, msg("📝 Test ishlash"))
-    assert fake.texts()[-1] == "Qanday test ishlaysiz?"
-
-    await dp.feed_update(bot, cb("qm:mixed"))
+    await dp.feed_update(bot, msg("🏝 Orollar"))
+    assert "Orollar" in fake.texts()[-1]
+    await dp.feed_update(bot, cb("qm:mixed:x"))
     correct_count = 0
     for i in range(10):
         q_markup = fake.last_markup()
@@ -109,6 +112,9 @@ async def test_full_quiz_flow():
 
     assert "5/10" in fake.texts()[-1] and "50%" in fake.texts()[-1]
     assert "+55 XP" in fake.texts()[-1]  # 5×10 + 5×1
+    assert "+5</b> olmos" in fake.texts()[-1] and "🟥🟩" in fake.texts()[-1]
+    assert "Kunlik vazifalar: 1/3" in fake.texts()[-1]   # 10 ta savol bajarildi
+    assert fake.last_markup().inline_keyboard[0][0].callback_data == "qm:mixed"   # yana mashq
     assert any("Kunlik maqsad bajarildi" in x for x in fake.texts())
     async with SessionLocal() as s:
         assert await s.scalar(select(func.count()).select_from(Answer)) == 10
@@ -155,7 +161,8 @@ async def test_settings_and_profile():
     await dp.feed_update(bot, cb("set:reminder"))
     assert "o‘chirilgan" in fake.texts()[-1]
     await dp.feed_update(bot, msg("👤 Profil"))
-    assert "Jami javoblar" in fake.texts()[-1]
+    assert "Jami javoblar" in fake.texts()[-1] and "1-daraja" in fake.texts()[-1]
+    assert "Bronza liga" in fake.texts()[-1]
 
 
 async def test_review_daily_rating_history():
@@ -185,7 +192,7 @@ async def test_review_daily_rating_history():
     assert "1 ta savol" in fake.texts()[-2]
 
     await dp.feed_update(bot, msg("🏆 Reyting"))
-    assert "Haftalik reyting" in fake.texts()[-1] and "1 XP" in fake.texts()[-1]
+    assert "Bronza liga" in fake.texts()[-1] and "1 XP" in fake.texts()[-1]
 
     await dp.feed_update(bot, msg("/bugun"))
     assert "Tarixda bugun" in fake.texts()[-1] or "voqea kiritilmagan" in fake.texts()[-1]
@@ -217,7 +224,6 @@ async def test_scheduler_reminder_and_history(monkeypatch):
 
 
 async def test_bot_sends_question_image():
-    from aiogram.methods import SendPhoto
     from app.models import Media, Question
     bot, fake, dp = await setup()
     async with SessionLocal() as s:
@@ -254,3 +260,87 @@ async def test_profile_shows_weak_topics():
     assert button.callback_data.startswith("tp:") and "0%" in button.text
     await dp.feed_update(bot, cb(button.callback_data))  # tugma mavzu testini boshlaydi
     assert "Savol 1/" in fake.texts()[-1]
+
+
+async def test_islands_and_topic_pages():
+    from app.models import Question, Topic, User
+    from app.services import islands
+
+    bot, fake, dp = await setup()
+    async with SessionLocal() as s:   # bitta orolda juda ko‘p mavzu bo‘lsa ham ro‘yxat sig‘sin
+        q = await s.scalar(select(Question).where(Question.topic_id.is_not(None)))
+        period_id = q.period_id
+        for i in range(120):
+            topic = Topic(name=f"Mavzu {i:03}", period_id=period_id, sort_order=i)
+            s.add(topic)
+            await s.flush()
+            s.add(Question(text=f"Savol {i}?", option_a="a", option_b="b", option_c="c", option_d="d",
+                           correct_option="a", topic_id=topic.id, period_id=period_id))
+        await s.commit()
+    await dp.feed_update(bot, msg("/start"))
+    await dp.feed_update(bot, msg("📝 Test ishlash"))   # eski menyu tugmasi ham ishlaydi
+    keys = [b[0].callback_data for b in fake.last_markup().inline_keyboard]
+    assert keys[-1] == "qm:mixed:x" and all(k.startswith("is:") for k in keys[:-1])
+
+    big = None
+    for k in keys[:-1]:
+        await dp.feed_update(bot, cb(k))
+        assert "o‘tildi" in fake.texts()[-1]
+        await dp.feed_update(bot, cb(f"it:{k[3:]}:0"))
+        rows = fake.last_markup().inline_keyboard
+        assert sum(len(x) for x in rows) <= 11
+        if len(rows[-2]) == 2:
+            big = k[3:]
+    assert big, "sahifalangan orol bo‘lishi kerak"
+
+    seen, page = set(), 0
+    while True:
+        await dp.feed_update(bot, cb(f"it:{big}:{page}"))
+        topics = {b[0].callback_data for b in fake.last_markup().inline_keyboard if b[0].callback_data.startswith("tp:")}
+        if topics <= seen:
+            break   # aylanib, birinchi sahifaga qaytdi
+        seen |= topics
+        page += 1
+    assert len(seen) >= 120
+
+    await dp.feed_update(bot, cb(sorted(seen)[0]))
+    assert "Savol 1/" in fake.texts()[-1]
+    async with SessionLocal() as s:
+        user = await s.scalar(select(User).where(User.telegram_id == 100))
+        assert user.island == int(big)
+    assert islands.name_of(None) == "Qadimgi dunyo"
+
+
+async def test_app_opens_from_inline_button(monkeypatch):
+    """Pastki menyudan ochilgan ilovaga Telegram foydalanuvchini tanitmaydi: tugma xabar ostida bo‘lsin."""
+    from aiogram.types import ReplyKeyboardMarkup
+    from app.config import settings
+    monkeypatch.setattr(settings, "webapp_url", "https://ilova.test")
+    bot, fake, dp = await setup()
+    await dp.feed_update(bot, msg("/start"))
+    photo = next(r for r in fake.requests if isinstance(r, SendPhoto))
+    assert photo.reply_markup.inline_keyboard[0][0].web_app.url == "https://ilova.test/"
+    menu = next(r.reply_markup for r in fake.requests
+                if isinstance(r, SendMessage) and isinstance(r.reply_markup, ReplyKeyboardMarkup))
+    assert all(b.web_app is None for row in menu.keyboard for b in row)
+    await dp.feed_update(bot, msg("📱 Ilovani ochish"))
+    assert fake.last_markup().inline_keyboard[0][0].web_app.url == "https://ilova.test/"
+    await dp.feed_update(bot, msg("🏆 Liga"))
+    assert fake.last_markup().inline_keyboard[0][0].web_app.url == "https://ilova.test/#/rating"
+
+
+def test_league_text_marks_border_and_me():
+    from datetime import timedelta
+    from app.bot.handlers.menu import league_text, time_left
+    data = {
+        "league": {"name": "Kumush", "next": "Oltin", "promote": 3, "min_xp": 100},
+        "rows": [{"rank": i, "name": f"<U{i}>", "xp": 1300 - i, "is_me": False} for i in range(1, 13)],
+        "me": {"rank": 12, "xp": 1288},
+    }
+    text = league_text(data, time_left(timedelta(days=2, hours=13, minutes=5)))
+    lines = text.split("\n")
+    assert "2 kun 13 soat" in text and "&lt;U1&gt;" in text
+    border = next(i for i, x in enumerate(lines) if "chegarasi" in x)
+    assert lines[border - 1].startswith("🥉") and lines[border + 1].startswith("4.")
+    assert lines[-1].startswith("12.") and "Siz" in lines[-1]
+    assert time_left(timedelta(minutes=5)) == "1 soatdan kam"

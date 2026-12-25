@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from app.bot.keyboards import settings_kb
-from app.bot.texts import t
+from app.bot.texts import button, t
 from app.bot.utils import leave_input_state
 from app.models import User
 from app.services import reminder_times
@@ -17,7 +17,7 @@ def settings_text(user: User) -> str:
     return t("settings", reminder=reminder)
 
 
-@router.message(F.text == t("btn_settings"))
+@router.message(F.text.in_(button("btn_settings")))
 async def open_settings(message: Message, user: User, state: FSMContext) -> None:
     await leave_input_state(state)
     await message.answer(settings_text(user), reply_markup=settings_kb())

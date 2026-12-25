@@ -4,8 +4,9 @@ Bu fayl Claude Code uchun. Har sessiya boshida o'qiladi. Muloqot va UI matnlari 
 
 ## Maqsad
 Milliy sertifikat imtihoniga tarix fanidan tayyorlovchi Telegram Mini App. Namuna — mezonapp.uz.
-Batafsil tahlil: `docs/mezon-tahlili.md` (dizayn tizimi, ekranlar, 13 o'yin, gamifikatsiya,
-animatsiyalar, API, Mezonning kamchiliklari). Yangi funksiyani qilishdan oldin shu hujjatning
+Dizayn endi o'zimizniki: "Orollar" (kunduzgi) va "Tungi xarita" (tungi) — `docs/dizayn.md`.
+Mezon tahlili: `docs/mezon-tahlili.md` (ekranlar, 13 o'yin, gamifikatsiya, animatsiyalar, API,
+Mezonning kamchiliklari; undagi dizayn tizimi endi ishlatilmaydi). Yangi funksiyani qilishdan oldin shu hujjatning
 tegishli bo'limini o'qi.
 
 ## Asosiy tamoyillar
@@ -28,8 +29,8 @@ tegishli bo'limini o'qi.
 ## Texnologiya (tavsiya; foydalanuvchi hali yakuniy tasdiqlamagan — o'zgartirishdan oldin so'ra)
 - Backend: Python 3.12, FastAPI, SQLAlchemy + Alembic, PostgreSQL
 - Frontend: React + Vite + TypeScript, Tailwind CSS, Telegram Mini App SDK
-  (TASDIQLANGAN: Tailwind CSS v4 — 2-bosqichdan. Yangi ekranlar Tailwind'da; eski ekranlar
-  `webapp/src/styles.css` (legacy qatlami) da, bosqichma-bosqich ko'chiriladi)
+  (TASDIQLANGAN: Tailwind CSS v4. Foydalanuvchi ekranlari `components/kit.tsx` bo'laklari va
+  Tailwind bilan yoziladi; `webapp/src/styles.css` — ranglar (kun/tun) va admin panel uslublari)
 - Bot: aiogram 3 (faqat /start va "Ochish" tugmasi, keyin eslatmalar)
 - Auth: Telegram WebApp initData'ni serverda HMAC bilan tekshirish; sessiya — httpOnly cookie
 - Hosting (boshlanishiga): Vercel (frontend), Railway yoki Render (backend), Supabase yoki
@@ -41,7 +42,7 @@ tegishli bo'limini o'qi.
 1. Backend poydevori: DB sxemasi (books, facts, users, user_fact_state, daily_stats),
    CSV import skripti, initData auth, `/api/v1/me`.
 2. Mini App qobig'i: pastki navigatsiya (Bosh, Mashq, Profil), dizayn tokenlari
-   (`docs/mezon-tahlili.md` → "Dizayn tizimi"), Telegram safe-area.
+   (`docs/dizayn.md`), Telegram safe-area.
 3. Kunlik takrorlash (SRS): kartochka → "Javobni ko'rish" → "Bildim / Bilmadim".
    Holatlar: yangi, o'rganilmoqda, takrorlash_kerak, o'zlashtirildi. "Bilmadim" — 10 daqiqa,
    "Bildim" — interval oshib boradi (1, 4, 10, 25 kun...).
@@ -59,6 +60,8 @@ tegishli bo'limini o'qi.
 - Vaqt/sana so'raladigan savol va o'yinlarda ("Qaysi biri oldin?", "Qachon?") javobdan OLDIN
   darslik, sinf va davr ko'rsatilmasin va klientga yuborilmasin — sinf davrni bildiradi (6-sinf —
   qadimgi, 11-sinf — eng yangi) va javobni aytib qo'yadi. Manba javobdan keyin ko'rsatiladi.
+- Ilovani ochadigan tugma faqat xabar ostida (inline) yoki chat menyusida bo'lsin: pastki
+  klaviatura (reply keyboard) tugmasidan ochilgan ilovaga Telegram initData bermaydi.
 - Qo'shtirnoqlar ikki marta qo'yilmasin; o‘ va g‘ uchun ‘ belgisi.
 
 ## Ish uslubi

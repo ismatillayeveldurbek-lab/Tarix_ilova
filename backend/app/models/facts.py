@@ -3,6 +3,7 @@
 Hamma narsa (kartochka, test, o‘yin) shu faktlardan tuziladi. Har fakt darslik,
 paragraf va betga bog‘langan — foydalanuvchiga doim manba ko‘rsatiladi.
 """
+import re
 from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
@@ -85,7 +86,7 @@ class Fact(Base):
         if self.paragraf:
             parts.append(self.paragraf)
         if self.bet:
-            parts.append(f"{self.bet}-bet")
+            parts.append(f"{re.sub(r',\s*', ', ', str(self.bet))}-bet")   # "170,171" -> "170, 171"
         return ", ".join(parts)
 
 

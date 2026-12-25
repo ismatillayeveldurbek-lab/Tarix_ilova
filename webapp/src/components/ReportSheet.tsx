@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { Flag } from "./Icons";
+import { Btn, cx } from "./kit";
 import { Sheet, toast } from "./ui";
+
+const QUICK = ["To‘g‘ri javob noto‘g‘ri belgilangan", "Savol matnida xato bor", "Izoh noto‘g‘ri", "Variantlarda xato bor"];
 
 /** "Savolda xato bor" oynasi */
 export function ReportSheet({ questionId, onClose }: { questionId: number; onClose: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const quick = ["To‘g‘ri javob noto‘g‘ri belgilangan", "Savol matnida xato bor", "Izoh noto‘g‘ri", "Variantlarda xato bor"];
 
   async function send() {
     setBusy(true);
@@ -24,16 +25,15 @@ export function ReportSheet({ questionId, onClose }: { questionId: number; onClo
 
   return (
     <Sheet onClose={onClose}>
-      <div className="stack">
-        <div className="row"><span className="icon-box danger"><Flag size={18} /></span><h2>Xato haqida xabar berish</h2></div>
-        <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-          {quick.map((q) => (
-            <button key={q} type="button" className="chip" style={{ padding: "6px 12px", cursor: "pointer" }} onClick={() => setText(q)}>{q}</button>
-          ))}
-        </div>
-        <textarea className="textarea" placeholder="Xatoni qisqacha yozing..." value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
-        <button className="btn red block" disabled={!text.trim() || busy} onClick={send}>Yuborish</button>
+      <h2 className="text-[23px] font-extrabold text-ink">Savolda nima xato?</h2>
+      <div className="mt-4 grid gap-3">
+        {QUICK.map((q) => (
+          <button key={q} type="button" onClick={() => setText(q)} aria-pressed={text === q}
+            className={cx("tile3 press opt3 !min-h-[52px] !text-[16px]", text === q && "sel")}>{q}</button>
+        ))}
       </div>
+      <textarea className="textarea mt-4" placeholder="Yoki o‘zingiz yozing" aria-label="Xato haqida izoh" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} />
+      <Btn className="mt-4" disabled={!text.trim() || busy} onClick={send}>Yuborish</Btn>
     </Sheet>
   );
 }

@@ -11,23 +11,37 @@ export type Question = {
   chosen?: string;
 };
 
-export type TopicNode = { id: number; name: string; total: number; solved: number; percent: number; book?: string | null };
-export type PeriodNode = { id: number; name: string; topics: TopicNode[] };
+/** Davr oroli (bosh sahifa) */
+export type Island = {
+  key: number; name: string; grade: string; art: "ziggurat" | "fortress" | "registon" | "ship" | "rocket";
+  percent: number; topics: number; topics_done: number;
+  next: { id: number; name: string; solved: number; goal: number } | null;
+};
+export type IslandTopic = {
+  id: number; name: string; total: number; solved: number; goal: number; done: boolean;
+  percent: number; accuracy: number | null; weak: boolean;
+};
+export type IslandDetail = Island & { books: { title: string; topics: IslandTopic[] }[] };
+
+export type Quest = { key: "savol" | "oyin" | "karta"; title: string; done: number; goal: number };
+export type Quests = { items: Quest[]; chest: { ready: boolean; opened: boolean; gems: number; xp: number } };
+export type Level = { level: number; xp: number; left: number; percent: number };
 
 export type Home = {
   user: {
-    name: string;
-    is_admin: boolean;
-    streak: number;
-    streak_best: number;
-    reminder_enabled: boolean;
-    reminder_time: string;
+    name: string; is_admin: boolean; streak: number; streak_best: number;
+    reminder_enabled: boolean; reminder_time: string;
+    level: Level; gems: number; freezes: number; freeze_max: number; freeze_cost: number;
   };
   today: { done: number; goal: number };
   week: { xp: number; rank: number | null; days: { date: string; weekday: number; active: boolean }[] };
   totals: { answers: number; correct: number };
+  league: { tier: number; name: string };
   due_count: number;
-  path: PeriodNode[];
+  cards: { due: number; new_left: number };
+  quests: Quests;
+  islands: Island[];
+  current: number;
   exam: { name: string; count: number; minutes: number } | null;
   history_today: { year: number | null; title: string; text: string }[];
   mastery: number;
@@ -38,6 +52,7 @@ export type AnswerResult = {
   is_correct: boolean;
   correct_option: string;
   explanation: string;
+  source: string;
   xp: number;
   streak: number;
   streak_increased: boolean;
@@ -45,6 +60,18 @@ export type AnswerResult = {
   goal: number;
   goal_reached: boolean;
   referral_bonus: number;
+};
+
+export type LessonFinish = {
+  correct: number; total: number; xp: number; gems: number; gems_total: number; streak: number; quests: Quests;
+};
+
+export type Rating = {
+  league: { tier: number; name: string; next: string | null; promote: number; min_xp: number; all: string[] };
+  rows: { rank: number; name: string; xp: number; is_me: boolean }[];
+  me: { rank: number | null; xp: number };
+  last: { rank: number | null; xp: number; gems: number; from: string; to: string; to_tier: number; moved: number } | null;
+  ends_at: string;
 };
 
 export type Referrals = {

@@ -47,7 +47,7 @@ def create_bot() -> Bot:
 async def prepare_bot(bot: Bot) -> None:
     """Buyruqlar ro‘yxati va (bo‘lsa) Mini App menyu tugmasini o‘rnatadi."""
     await bot.set_my_commands([
-        BotCommand(command="start", description="Boshlash"),
+        BotCommand(command="start", description="Bosh menyu"),
         BotCommand(command="bugun", description="Tarixda bugun"),
         BotCommand(command="taklif", description="Do‘stlarni taklif qilish"),
     ])

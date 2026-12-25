@@ -14,6 +14,7 @@ type TgWebApp = {
   close(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
+  setBottomBarColor?(color: string): void;
   disableVerticalSwipes?(): void;
   enableClosingConfirmation?(): void;
   disableClosingConfirmation?(): void;
@@ -45,23 +46,6 @@ export function initTelegram(): void {
 }
 
 export const getInitData = (): string => tg?.initData || "";
-
-export function colorScheme(): "light" | "dark" {
-  if (tg?.initData) return tg.colorScheme;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-export function applyTheme(): void {
-  const scheme = colorScheme();
-  document.documentElement.dataset.theme = scheme;
-  const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-  try {
-    tg?.setHeaderColor?.(bg);
-    tg?.setBackgroundColor?.(bg);
-  } catch {
-    /* ignore */
-  }
-}
 
 export const haptic = {
   success: () => tg?.HapticFeedback?.notificationOccurred("success"),

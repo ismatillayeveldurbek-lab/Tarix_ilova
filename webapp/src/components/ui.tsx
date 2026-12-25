@@ -9,31 +9,12 @@ export function Progress({ value, color, thin, onColor }: { value: number; color
   );
 }
 
-/** Aylana progress (mavzu tugunlari va natijalar uchun) */
-export function Ring({ value, size = 96, stroke = 8, color = "var(--primary)", children }: {
-  value: number; size?: number; stroke?: number; color?: string; children?: ReactNode;
-}) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <div style={{ position: "relative", width: size, height: size }}>
-      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--surface-2)" strokeWidth={stroke} fill="none" />
-        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} fill="none"
-          strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.max(0, Math.min(1, value)))}
-          style={{ transition: "stroke-dashoffset .6s ease" }} />
-      </svg>
-      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>{children}</div>
-    </div>
-  );
-}
-
 export function Spinner() {
   return <div className="spinner" />;
 }
 
 export function Loading() {
-  return <div className="loading-screen"><Spinner /></div>;
+  return <div className="loading-screen" aria-busy aria-label="Yuklanmoqda"><Spinner /></div>;
 }
 
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
@@ -43,19 +24,18 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-[rgba(10,12,16,.45)] backdrop-blur-[2px] sm:items-center"
-      onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full max-w-[560px] animate-sheet-up overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-3 pb-[calc(var(--safe-bottom)+20px)] shadow-lift sm:rounded-[24px]">
-        <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line-strong" aria-hidden />
+    <div className="fixed inset-0 z-50 flex animate-fade items-end justify-center bg-[rgba(6,16,44,.62)] sm:items-center" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true"
+        className="max-h-[88vh] w-full max-w-[560px] animate-sheet-up overflow-y-auto rounded-t-[30px] bg-sheet px-4 pb-[calc(var(--safe-bottom)+24px)] pt-3 text-ink sm:rounded-[30px]">
+        <div className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-line-strong" aria-hidden />
         {children}
       </div>
     </div>
   );
 }
 
-export function Switch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return <button type="button" className={`switch ${on ? "on" : ""}`} onClick={() => onChange(!on)} aria-pressed={on} />;
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`switch ${on ? "on" : ""}`} onClick={() => onChange(!on)} />;
 }
 
 export function Segmented<T extends string | number>({ value, options, onChange }: {
@@ -64,7 +44,7 @@ export function Segmented<T extends string | number>({ value, options, onChange 
   return (
     <div className="segmented">
       {options.map((o) => (
-        <button type="button" key={String(o.value)} className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>
+        <button type="button" key={String(o.value)} className={o.value === value ? "on" : ""} aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -89,12 +69,7 @@ export function ToastHost() {
     const id = setTimeout(() => setMsg(null), 2800);
     return () => clearTimeout(id);
   }, [msg]);
-  return msg ? <div key={msg.id} className={`toast ${msg.kind}`}>{msg.text}</div> : null;
-}
-
-export function Avatar({ name, size = "" }: { name: string; size?: "" | "lg" | "xl"; seed?: number }) {
-  const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-  return <div className={`avatar ${size}`}>{letters}</div>;
+  return msg ? <div key={msg.id} role="status" className={`toast ${msg.kind}`}>{msg.text}</div> : null;
 }
 
 /** Qiyinlik: uchta kichik ustun (oson / o‘rta / qiyin) */

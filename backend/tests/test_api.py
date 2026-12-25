@@ -52,7 +52,7 @@ async def test_lesson_flow(seeded):
     async with client("tma " + init_data(100)) as c:
         home = (await c.get("/api/home")).json()
         assert home["today"] == {"done": 0, "goal": 10}
-        assert home["path"] and home["path"][0]["topics"]
+        assert any(i["next"] for i in home["islands"])
         assert len(home["week"]["days"]) == 7
 
         await c.patch("/api/me", json={"reminder_time": "20:30"})

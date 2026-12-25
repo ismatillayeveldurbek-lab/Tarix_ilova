@@ -61,7 +61,7 @@ export function ExamConfigPage() {
           <div><div className="bold">Savollar qoidalari</div><div className="small muted">Har qoida bo‘yicha bazadan tasodifiy savollar olinadi. Filtrlar ixtiyoriy.</div></div>
           <button className="btn sm white" onClick={() => setC({ ...c, rules: [...c.rules, { count: 5, points: 1 }] })}><Plus size={18} /> Qoida</button>
         </div>
-        <div className="rule-row tiny muted bold"><span className="rule-head">Soni</span><span className="rule-head">Ball</span><span className="rule-head">Qiyinlik</span><span className="rule-head">Davr</span><span className="rule-head">Mavzu</span><span /></div>
+        <div className="rule-row heads tiny muted bold"><span className="rule-head">Soni</span><span className="rule-head">Ball</span><span className="rule-head">Qiyinlik</span><span className="rule-head">Davr</span><span className="rule-head">Mavzu</span><span /></div>
         {c.rules.map((r, i) => {
           const topics = periods.find((p) => p.name === r.period)?.topics ?? periods.flatMap((p) => p.topics);
           const avail = c.availability?.[i];

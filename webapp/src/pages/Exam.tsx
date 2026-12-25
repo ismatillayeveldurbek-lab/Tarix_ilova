@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clipboard, Clock, Close } from "../components/Icons";
-import { CountUp } from "../components/CountUp";
+import { ChevronLeft } from "../components/Icons";
+import { Art, Bar, Btn, CloseBtn, Foot, Head, Page, Row, Tag, Tile, WRAP, cx, go } from "../components/kit";
 import { QuestionView } from "../components/QuestionView";
-import { Bar, Card, HeroCard, Pill, Screen, SectionTitle, cx } from "../components/kit";
-import { Confetti, ProgressRing } from "../components/motion";
+import { Reward } from "../components/Reward";
 import { Loading, Sheet, toast } from "../components/ui";
 import { api } from "../lib/api";
-import { navigate } from "../lib/router";
+import { goBack } from "../lib/router";
 import { useStore } from "../lib/store";
 import { confirmDialog, haptic, tg } from "../lib/telegram";
+import { useHeader } from "../lib/theme";
 import type { Question } from "../lib/types";
+import { useHideNav } from "../lib/useHideNav";
 
 type Info = {
   config: { name: string; count: number; minutes: number; max_score: number; grades: { min_percent: number; grade: string }[] } | null;
@@ -17,9 +18,8 @@ type Info = {
   history: { id: number; date: string; score: number; grade: string }[];
 };
 type Running = { id: number; name: string; deadline: string; now: string; questions: Question[] };
-type ResultItem = Question & { correct_option: string; is_correct: boolean; explanation: string; points: number };
-const wrap = "mx-auto max-w-[560px] px-4";
-type Result = { score: number; max_score: number; percent: number; grade: string; correct: number; total: number; items: ResultItem[] };
+type ResultItem = Question & { correct_option: string; is_correct: boolean; explanation: string; source: string; points: number };
+type Result = { score: number; max_score: number; percent: number; grade: string; correct: number; total: number; gems: number; items: ResultItem[] };
 
 export function ExamPage() {
   const [info, setInfo] = useState<Info | null>(null);
@@ -42,11 +42,7 @@ export function ExamPage() {
     }
   }
 
-  // Imtihon va natija ekranida pastki menyu yashiriladi (tugmalarni to‘smasin)
-  useEffect(() => {
-    document.body.classList.toggle("hide-nav", !!(running || result));
-    return () => document.body.classList.remove("hide-nav");
-  }, [running, result]);
+  useHideNav(!!(running || result));
 
   if (result) return <ExamResult result={result} onDone={() => { setResult(null); void load(); }} />;
   if (running) return <ExamRunner exam={running} onFinish={(r) => { setRunning(null); setResult(r); }} />;
@@ -54,93 +50,71 @@ export function ExamPage() {
   return <ExamIntro info={info} busy={busy} onStart={start} />;
 }
 
+const day = (iso: string) => { const d = new Date(iso); return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`; };
+
 function ExamIntro({ info, busy, onStart }: { info: Info; busy: boolean; onStart: () => void }) {
   const c = info.config;
   if (!c) {
     return (
-      <Screen>
-        <Card className="flex flex-col items-center gap-2 p-8 text-center">
-          <span className="grid h-14 w-14 animate-pop place-items-center rounded-2xl bg-shaxs-soft text-shaxs"><Clipboard size={26} /></span>
-          <div className="text-[15px] text-muted">Imtihon formati hali sozlanmagan.</div>
-        </Card>
-      </Screen>
+      <Page title="Sinov imtihoni" art="swords">
+        <p className="mb-6 text-[17px] leading-relaxed text-ink">Imtihon formati hali sozlanmagan. Hozircha mavzular bo‘yicha mashq qiling.</p>
+        <Btn onClick={() => go("/lesson?mode=mixed")}>Aralash test</Btn>
+      </Page>
     );
   }
   return (
-    <Screen>
-      <HeroCard>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[.12em] text-white/65">Sinov imtihoni</div>
-            <h1 className="mt-1 text-[24px] font-extrabold leading-tight tracking-tight">{c.name}</h1>
-          </div>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/12"><Clipboard size={24} /></span>
-        </div>
-        <div className="mt-5 grid grid-cols-3 gap-2">
-          {[["Savollar", c.count], ["Daqiqa", c.minutes], ["Maks. ball", c.max_score]].map(([l, v]) => (
-            <div key={String(l)} className="rounded-2xl bg-white/[.08] px-3 py-2.5">
-              <div className="text-[11.5px] font-medium text-white/60">{l}</div>
-              <div className="text-[20px] font-bold tabular-nums">{v}</div>
-            </div>
+    <Page title="Sinov imtihoni" sub={c.name.toLowerCase().startsWith("sinov imtihoni") ? "Vaqtga qarab, haqiqiy imtihondagidek" : c.name} art="swords">
+      <Tile className="p-4">
+        <div className="grid grid-cols-3 divide-x-2 divide-line text-center">
+          {([["savol", c.count], ["daqiqa", c.minutes], ["ball", c.max_score]] as const).map(([l, v]) => (
+            <div key={l}><div className="text-[28px] font-black leading-none tabular-nums">{v}</div><div className="mt-1 text-[15px] text-muted">{l}</div></div>
           ))}
         </div>
-      </HeroCard>
+        <Btn disabled={busy} onClick={onStart} className="mb-1 mt-5">{info.open_exam_id ? "Davom ettirish" : "Imtihonni boshlash"}</Btn>
+      </Tile>
 
-      <Card className="space-y-3 p-4">
-        <div className="text-[16px] font-bold text-ink">Qoidalar</div>
-        {[
-          "Taymer boshlangach to‘xtamaydi. Vaqt tugasa, imtihon avtomatik yakunlanadi.",
-          "Javoblar darhol saqlanadi — ilovani yopsangiz, qaytib davom ettira olasiz.",
-          "Savollar orasida bemalol o‘tishingiz mumkin. Izohlar imtihon oxirida ko‘rsatiladi.",
-        ].map((t, i) => (
-          <div key={i} className="flex gap-3">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-peri-soft text-[12px] font-bold text-peri">{i + 1}</span>
-            <span className="text-[14px] text-ink-2">{t}</span>
-          </div>
-        ))}
-      </Card>
+      <Head className="mt-8">Qoidalar</Head>
+      <div className="mt-3.5 grid gap-3">
+        <Row icon={<Art name="glass" size={46} />} title="Soat to‘xtamaydi" sub="Vaqt tugasa, imtihon o‘zi yakunlanadi" />
+        <Row icon={<Art name="shield" size={46} />} title="Javoblar darhol saqlanadi" sub="Ilovani yopsangiz ham, qaytib davom ettirasiz" />
+        <Row icon={<Art name="book" size={46} />} title="Izohlar oxirida" sub="Savollar orasida bemalol o‘tishingiz mumkin" />
+      </div>
 
       {c.grades.length > 0 && (
-        <Card className="p-4">
-          <div className="text-[16px] font-bold text-ink">Darajalar (taxminiy)</div>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <>
+          <Head className="mt-8">Darajalar</Head>
+          <div className="mt-3.5 grid grid-cols-3 gap-3">
             {c.grades.map((g) => (
-              <span key={g.grade} className="inline-flex items-baseline gap-1.5 rounded-xl bg-surface-2 px-3 py-1.5">
-                <b className="text-[15px] text-ink">{g.grade}</b><span className="text-[12.5px] text-muted">{g.min_percent}%+</span>
-              </span>
+              <Tile key={g.grade} className="px-2 pb-3 pt-2.5 text-center">
+                <div className="text-[23px] font-black leading-tight">{g.grade}</div><div className="text-[14px] tabular-nums text-muted">{g.min_percent}% dan</div>
+              </Tile>
             ))}
           </div>
-          <div className="mt-2 text-[12px] text-muted">Format rasmiy spetsifikatsiya e’lon qilingach moslashtiriladi.</div>
-        </Card>
+          <p className="mt-3 px-1 text-[14px] leading-snug text-muted">Bu taxminiy namuna. Rasmiy format e’lon qilingach moslashtiriladi.</p>
+        </>
       )}
 
       {info.history.length > 0 && (
         <>
-          <SectionTitle>Oldingi natijalar</SectionTitle>
-          <Card className="divide-y divide-line overflow-hidden">
+          <Head className="mt-8">Oldingi natijalar</Head>
+          <div className="mt-3.5 grid gap-3">
             {info.history.map((h) => (
-              <div key={h.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-shaxs-soft text-[15px] font-extrabold text-shaxs">{h.grade}</span>
+              <Tile key={h.id} className="flex items-center gap-3 px-3.5 py-3">
+                <span className="grid h-11 min-w-11 place-items-center rounded-[14px] bg-sheet px-2 text-[17px] font-black">{h.grade}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-bold tabular-nums text-ink">{h.score} / {c.max_score}</div>
-                  <Bar value={h.score / c.max_score} className="mt-1 h-1.5" tone="bg-shaxs" />
+                  <div className="flex justify-between gap-2 text-[16px]"><b className="font-extrabold tabular-nums">{h.score} / {c.max_score}</b><span className="text-[14px] tabular-nums text-muted">{day(h.date)}</span></div>
+                  <Bar thin value={h.score / c.max_score} tone="blue" className="mt-1.5" />
                 </div>
-                <span className="text-[12.5px] text-muted">{new Date(h.date).toLocaleDateString()}</span>
-              </div>
+              </Tile>
             ))}
-          </Card>
+          </div>
         </>
       )}
-
-      <button type="button" disabled={busy} onClick={onStart}
-        className="w-full rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta transition active:scale-[.99] disabled:opacity-60">
-        {info.open_exam_id ? "Davom ettirish" : "Imtihonni boshlash"}
-      </button>
-    </Screen>
+    </Page>
   );
 }
 
-function fmt(ms: number): string {
+function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -158,6 +132,7 @@ function ExamRunner({ exam, onFinish }: { exam: Running; onFinish: (r: Result) =
   const deadline = useMemo(() => new Date(exam.deadline).getTime(), [exam.deadline]);
   const [left, setLeft] = useState(deadline - (Date.now() + offset));
   const finishing = useRef(false);
+  useHeader("plain");
 
   const finish = useCallback(async () => {
     if (finishing.current) return;
@@ -187,6 +162,8 @@ function ExamRunner({ exam, onFinish }: { exam: Running; onFinish: (r: Result) =
     return () => tg?.disableClosingConfirmation?.();
   }, []);
 
+  useEffect(() => { window.scrollTo(0, 0); }, [idx]);
+
   const q = exam.questions[idx];
   const answered = Object.keys(answers).length;
 
@@ -211,54 +188,45 @@ function ExamRunner({ exam, onFinish }: { exam: Running; onFinish: (r: Result) =
 
   const warn = left < 5 * 60000;
   return (
-    <div className="min-h-screen pb-[calc(var(--safe-bottom)+110px)]">
-      <div className={cx(wrap, "sticky top-0 z-10 space-y-2 bg-canvas/90 pb-3 pt-[calc(var(--safe-top)+12px)] backdrop-blur")}>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => navigate("/", true)} aria-label="Chiqish"
-            className="grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface-2"><Close size={20} /></button>
-          <span className={cx("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[15px] font-extrabold tabular-nums",
-            warn ? "animate-pulse bg-danger-soft text-danger" : "bg-surface text-ink shadow-soft")}>
-            <Clock size={16} /> {fmt(left)}
-          </span>
-          <span className="flex-1" />
-          <button type="button" onClick={() => setGrid(true)}
-            className="rounded-full border border-line-strong bg-surface px-3 py-1.5 text-[13.5px] font-bold tabular-nums text-ink">
-            {answered}/{exam.questions.length}
-          </button>
-          <button type="button" onClick={askFinish}
-            className="rounded-full bg-cta px-3.5 py-1.5 text-[13.5px] font-bold text-on-cta">Yakunlash</button>
+    <div className="min-h-screen">
+      <div className="sticky top-0 z-10 bg-canvas">
+        <div className={cx(WRAP, "px-3.5 pb-2.5 pt-[calc(var(--safe-top)+12px)]")}>
+          <div className="flex items-center gap-2">
+            <CloseBtn onClick={() => goBack()} label="Chiqish. Soat to‘xtamaydi" />
+            <div role="timer" className={cx("tile3 flex h-11 items-center gap-1.5 !rounded-full pl-1.5 pr-3.5 text-[17px] font-extrabold tabular-nums", warn && "text-danger")}>
+              <Art name="glass" size={32} />{clock(left)}
+            </div>
+            <button type="button" onClick={() => { haptic.tap(); setGrid(true); }} aria-label="Savollar ro‘yxati"
+              className="tile3 press ml-auto h-11 !rounded-full px-4 text-[16px] font-extrabold tabular-nums">{answered}/{exam.questions.length}</button>
+          </div>
+          <Bar thin tone="green" value={answered / exam.questions.length} className="mt-3" />
         </div>
-        <Bar value={answered / exam.questions.length} className="h-1.5" tone="bg-shaxs" />
       </div>
-      <div key={q.id} className={cx(wrap, "animate-page")}>
-        <div className="mb-3 text-[12px] font-bold uppercase tracking-[.12em] text-muted">Savol {idx + 1} / {exam.questions.length}</div>
+      <div key={q.id} className={cx(WRAP, "animate-rise px-4 pb-[calc(var(--safe-bottom)+130px)] pt-2")}>
+        <p className="mb-1 text-[15px] font-extrabold tabular-nums text-link">{idx + 1}-savol</p>
         <QuestionView q={q} selected={answers[q.id] ?? null} onSelect={choose} />
       </div>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur">
-        <div className={cx(wrap, "flex gap-3 py-3 pb-[calc(var(--safe-bottom)+12px)]")}>
-          <button type="button" disabled={idx === 0} onClick={() => setIdx(idx - 1)} aria-label="Oldingi"
-            className="grid w-14 place-items-center rounded-full border border-line-strong bg-surface text-ink disabled:opacity-40"><ChevronLeft /></button>
+      <Foot>
+        <div className="flex gap-3">
+          <button type="button" disabled={idx === 0} onClick={() => { haptic.tap(); setIdx(idx - 1); }} aria-label="Oldingi savol"
+            className="btn3 plain !w-[62px] shrink-0 !px-0"><ChevronLeft size={24} /></button>
           {idx + 1 < exam.questions.length
-            ? <button type="button" onClick={() => setIdx(idx + 1)}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta active:scale-[.99]">Keyingi <ChevronRight size={20} /></button>
-            : <button type="button" onClick={askFinish}
-                className="flex-1 rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta active:scale-[.99]">Yakunlash</button>}
+            ? <Btn onClick={() => { haptic.tap(); setIdx(idx + 1); }}>Keyingi</Btn>
+            : <Btn onClick={askFinish}>Yakunlash</Btn>}
         </div>
-      </div>
+      </Foot>
       {grid && (
         <Sheet onClose={() => setGrid(false)}>
-          <div className="space-y-4">
-            <h2 className="text-[20px] font-extrabold text-ink">Savollar</h2>
-            <div className="grid grid-cols-6 gap-2">
-              {exam.questions.map((qq, i) => (
-                <button key={qq.id} type="button" onClick={() => { setIdx(i); setGrid(false); }}
-                  className={cx("aspect-square rounded-xl border-2 text-[14px] font-bold tabular-nums transition",
-                    answers[qq.id] ? "border-shaxs bg-shaxs-soft text-shaxs" : "border-line bg-surface text-muted",
-                    i === idx && "ring-2 ring-peri ring-offset-2 ring-offset-surface")}>{i + 1}</button>
-              ))}
-            </div>
-            <button type="button" onClick={askFinish} className="w-full rounded-full bg-cta py-3.5 text-[15px] font-bold text-on-cta">Imtihonni yakunlash</button>
+          <Head right={`${answered}/${exam.questions.length} javob`}>Savollar</Head>
+          <div className="mt-4 grid grid-cols-6 gap-2.5">
+            {exam.questions.map((qq, i) => (
+              <button key={qq.id} type="button" onClick={() => { setIdx(i); setGrid(false); }} aria-current={i === idx || undefined}
+                className={cx("press aspect-square rounded-[14px] text-[16px] font-extrabold tabular-nums",
+                  answers[qq.id] ? "bg-[#2566f0] text-white shadow-[0_3px_0_#1746b4]" : "bg-panel text-muted shadow-[0_3px_0_var(--edge)]",
+                  i === idx && "outline-3 outline-offset-2 outline-[#ffc71f] outline-solid")}>{i + 1}</button>
+            ))}
           </div>
+          <Btn onClick={askFinish} className="mt-6">Imtihonni yakunlash</Btn>
         </Sheet>
       )}
     </div>
@@ -268,75 +236,45 @@ function ExamRunner({ exam, onFinish }: { exam: Running; onFinish: (r: Result) =
 function ExamResult({ result, onDone }: { result: Result; onDone: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const item = open !== null ? result.items[open] : null;
-  const tone = result.percent >= 70 ? "var(--success)" : result.percent >= 40 ? "var(--accent)" : "var(--danger)";
+  const wrong = result.total - result.correct;
   return (
-    <div className={cx(wrap, "pt-[calc(var(--safe-top)+28px)] pb-[calc(var(--safe-bottom)+100px)]")}>
-      <div className="stagger space-y-5">
-        <div className="relative flex flex-col items-center text-center">
-          {result.percent >= 70 && <Confetti />}
-          <div className="text-[12px] font-bold uppercase tracking-[.14em] text-muted">Imtihon yakunlandi</div>
-          <div className="mt-4 flex items-center gap-6">
-            <ProgressRing value={result.percent / 100} size={148} stroke={12} tone={tone}>
-              <div>
-                <div className="text-[34px] font-extrabold leading-none tracking-tight text-ink">
-                  {result.score % 1 ? result.score : <CountUp value={result.score} />}
-                </div>
-                <div className="mt-1 text-[12.5px] font-semibold text-muted">/ {result.max_score} ball</div>
-              </div>
-            </ProgressRing>
-            <div className="flex flex-col items-center">
-              <span className="grid h-20 w-20 animate-pop place-items-center rounded-[24px] bg-shaxs-soft text-[34px] font-extrabold text-shaxs [animation-delay:.5s]">{result.grade}</span>
-              <span className="mt-1.5 text-[12.5px] font-semibold text-muted">daraja</span>
-            </div>
-          </div>
-          <p className="mt-3 text-[12.5px] text-muted">Taxminiy natija — rasmiy shkala e’lon qilingach moslashtiriladi.</p>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2.5">
-          {[["To‘g‘ri", result.correct, "text-success"], ["Xato", result.total - result.correct, "text-danger"],
-            ["Foiz", `${Math.round(result.percent)}%`, "text-ink"]].map(([l, v, c]) => (
-            <div key={String(l)} className="rounded-2xl border border-line bg-surface px-3 py-3 text-center shadow-soft">
-              <div className="text-[12px] font-semibold text-muted">{l}</div>
-              <div className={cx("mt-0.5 text-[22px] font-extrabold tabular-nums", String(c))}>{v}</div>
-            </div>
-          ))}
-        </div>
-
-        <Card className="space-y-3 p-4">
-          <div className="text-[16px] font-bold text-ink">Savollar tahlili</div>
-          <div className="stagger grid grid-cols-6 gap-2">
+    <>
+      <Reward closed={result.gems > 0} closedTitle="Imtihon yakunlandi" closedSub={`${result.correct} ta to‘g‘ri javob uchun`} party={result.percent >= 60} image="swords"
+        title={/[A-Z]/i.test(result.grade) ? `Daraja: ${result.grade}` : "Yana mashq qiling"} sub={`${result.score} / ${result.max_score} ball, ${Math.round(result.percent)}%. Bu taxminiy natija.`}
+        gains={[
+          { art: "bolt", value: result.correct, label: "to‘g‘ri" }, { art: "target", value: wrong, label: "xato" },
+          ...(result.gems > 0 ? [{ art: "gem" as const, value: result.gems, prefix: "+", label: "olmos" }] : []),
+        ]}
+        actions={<Btn onClick={onDone}>Davom etish</Btn>}
+        below={<>
+          <Head>Savollar tahlili</Head>
+          <p className="mt-1 px-1 text-[15px] leading-snug text-muted">Raqamni bosib izohni o‘qing.{wrong > 0 && " Xato javoblar takrorlashga tushdi."}</p>
+          <div className="mt-4 grid grid-cols-6 gap-2.5">
             {result.items.map((it, i) => (
-              <button key={it.id} type="button" onClick={() => setOpen(i)}
-                className={cx("aspect-square rounded-xl text-[14px] font-bold tabular-nums transition active:scale-95",
-                  it.is_correct ? "bg-success-soft text-success" : "bg-danger-soft text-danger")}>{i + 1}</button>
+              <button key={it.id} type="button" onClick={() => { haptic.tap(); setOpen(i); }} aria-label={`${i + 1}-savol, ${it.is_correct ? "to‘g‘ri" : "xato"}`}
+                className={cx("press aspect-square rounded-[14px] text-[16px] font-extrabold tabular-nums text-white",
+                  it.is_correct ? "bg-[#128a52] shadow-[0_3px_0_#0a6139]" : "bg-[#d8312f] shadow-[0_3px_0_#971a1c]")}>{i + 1}</button>
             ))}
           </div>
-          <div className="text-[12.5px] text-muted">Raqamni bosib, izohni ko‘ring. Xato javoblar takrorlash bo‘limiga qo‘shildi.</div>
-        </Card>
-      </div>
-
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur">
-        <div className={cx(wrap, "py-3 pb-[calc(var(--safe-bottom)+12px)]")}>
-          <button type="button" onClick={onDone}
-            className="w-full rounded-full bg-cta py-3.5 text-[16px] font-bold text-on-cta active:scale-[.99]">Davom etish</button>
-        </div>
-      </div>
+        </>} />
       {item && (
         <Sheet onClose={() => setOpen(null)}>
-          <div className="space-y-4">
-            <QuestionView q={item} selected={item.chosen || null} correct={item.correct_option} locked onSelect={() => {}} />
-            {!item.chosen && <Pill className="bg-danger-soft text-danger">Javob berilmagan</Pill>}
-            {item.explanation && (
-              <div className="rounded-2xl bg-surface-2/70 p-3.5">
-                <div className="text-[12px] font-bold uppercase tracking-[.1em] text-muted">Izoh</div>
-                <p className="mt-1 whitespace-pre-line font-reading text-[15px] leading-relaxed text-ink-2">{item.explanation}</p>
-              </div>
+          <QuestionView small q={item} selected={item.chosen || null} correct={item.correct_option} locked onSelect={() => {}} />
+          <div className="mt-4 grid gap-3">
+            {!item.chosen && <div><Tag tone="red">Javob berilmagan</Tag></div>}
+            {(item.explanation || item.source) && (
+              <Tile className="p-3.5">
+                {item.explanation && <p className="whitespace-pre-line text-[16px] leading-[1.5]">{item.explanation}</p>}
+                {item.source && <p className="mt-2 text-[15px] text-muted">{item.source}</p>}
+              </Tile>
             )}
-            <button type="button" onClick={() => setOpen(null)}
-              className="w-full rounded-full border border-line-strong bg-surface py-3.5 text-[15px] font-bold text-ink">Yopish</button>
+            <div className="mt-1 grid grid-cols-2 gap-3">
+              <Btn small tone="plain" disabled={open === 0} onClick={() => setOpen(open! - 1)}>Oldingi</Btn>
+              <Btn small disabled={open! + 1 >= result.items.length} onClick={() => setOpen(open! + 1)}>Keyingi</Btn>
+            </div>
           </div>
         </Sheet>
       )}
-    </div>
+    </>
   );
 }

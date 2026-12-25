@@ -1,42 +1,71 @@
-import { useEffect, useState } from "react";
-import { CountUp } from "../components/CountUp";
-import { Trophy } from "../components/Icons";
-import { Card, Initials, Pill, Screen, cx } from "../components/kit";
-import { Loading, toast } from "../components/ui";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Art, Btn, Initials, Page, Sky, Tile, WRAP, cx, fmt, go } from "../components/kit";
+import { Confetti, calm } from "../components/motion";
+import { Reward } from "../components/Reward";
+import { Loading } from "../components/ui";
 import { api } from "../lib/api";
+import { cupOf } from "../lib/art";
+import { useStore } from "../lib/store";
+import type { Rating } from "../lib/types";
+import { useApi } from "../lib/useApi";
 
-type Row = { rank: number; name: string; xp: number; is_me: boolean };
-type Data = { rows: Row[]; me: { rank: number | null; xp: number } };
+const RANK_KEY = "tarix_liga";
+const MEDAL = ["", "bg-[#ffc71f] text-[#4a2b00]", "bg-[#c9d3e4] text-[#26334d]", "bg-[#e39a63] text-[#4a2408]"];
 
-function daysLeft(): number {
-  const d = new Date().getDay(); // 0 — yakshanba
-  return d === 0 ? 1 : 8 - d;
+function endsIn(iso: string): string {
+  const ms = Math.max(0, new Date(iso).getTime() - Date.now());
+  const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000);
+  return d ? `${d} kun ${h} soat` : h ? `${h} soat` : `${Math.max(1, Math.floor(ms / 60_000))} daqiqa`;
 }
 
-const MEDAL = ["", "bg-[#f5c542] text-[#5a4300]", "bg-[#cfd6e2] text-[#3a4458]", "bg-[#e7a977] text-[#5b2f10]"];
-const PODIUM_H = ["", "h-[92px]", "h-[68px]", "h-[52px]"];
-const BAR = ["", "bg-[linear-gradient(180deg,#f8d877,#f5c542)] text-[#5a4300]", "bg-surface-2 text-muted", "bg-peach-soft text-peach"];
+/** Oxirgi ko‘rilgan o‘rin: undan ko‘tarilgan bo‘lsa, qator yuqoriga chiqib boradi */
+function takeSeenRank(key: string, rank: number | null): number | null {
+  try {
+    const old = JSON.parse(localStorage.getItem(RANK_KEY) ?? "null") as { key: string; rank: number } | null;
+    if (rank) localStorage.setItem(RANK_KEY, JSON.stringify({ key, rank }));
+    return old?.key === key ? old.rank : null;
+  } catch { return null; }
+}
 
-/** Top-3 shohsupa: ustunlar pastdan o‘sib chiqadi */
-function Podium({ rows }: { rows: Row[] }) {
-  const order = [rows[1], rows[0], rows[2]].filter(Boolean);
+function Board({ data }: { data: Rating }) {
+  const { rows, league, me } = data;
+  const box = useRef<HTMLDivElement>(null);
+  const [joy, setJoy] = useState(false);
+  const cut = league.next && rows.length > league.promote ? league.promote : 0;
+
+  useLayoutEffect(() => {
+    if ((me.rank ?? 0) > 5) box.current!.querySelector(".me3")?.scrollIntoView({ block: "center" });
+    const seen = takeSeenRank(`${data.ends_at}|${league.tier}`, me.rank);
+    if (!seen || !me.rank || seen <= me.rank || calm()) return;
+    const items = [...box.current!.querySelectorAll<HTMLElement>("[data-rank]")];
+    const step = items.length > 1 ? items[1].offsetTop - items[0].offsetTop : 0;
+    const to = me.rank, from = Math.min(seen, items.length);
+    const opt = { duration: 800, delay: 450, easing: "cubic-bezier(.3,1.25,.5,1)", fill: "backwards" as const };
+    for (const el of items) {
+      const r = Number(el.dataset.rank);
+      if (r === to) {
+        const anim = el.animate([{ transform: `translateY(${step * (from - to)}px)` }, { transform: "none" }], opt);
+        anim.onfinish = () => setJoy(true);
+      } else if (r > to && r <= from) el.animate([{ transform: `translateY(${-step}px)` }, { transform: "none" }], opt);
+    }
+  }, [data, league.tier, me.rank]);
+
   return (
-    <div className="flex items-end justify-center gap-3 px-2 pt-2">
-      {order.map((r, i) => (
-        <div key={r.rank} className="flex w-[30%] animate-rise flex-col items-center" style={{ animationDelay: `${[150, 0, 300][i]}ms` }}>
-          <div className="relative">
-            <Initials name={r.name} size={r.rank === 1 ? 62 : 52} />
-            <span className={cx("absolute -bottom-1 -right-1 grid h-6 w-6 animate-pop place-items-center rounded-full text-[12px] font-extrabold ring-2 ring-surface", MEDAL[r.rank])}
-              style={{ animationDelay: `${400 + i * 120}ms` }}>{r.rank}</span>
+    <div ref={box} className="relative">
+      {rows.map((r) => (
+        <div key={r.rank}>
+          <div data-rank={r.rank} className={cx("tile3 mb-[11px] flex items-center gap-3 px-3.5 py-2.5 text-[17px] font-bold", r.is_me && "me3 relative z-[2]")}>
+            <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full text-[16px] font-black tabular-nums", r.is_me ? "" : MEDAL[r.rank] ?? "text-muted")}>{r.rank}</span>
+            <Initials name={r.name} size={42} />
+            <span className="min-w-0 flex-1 truncate">{r.is_me ? "Siz" : r.name}</span>
+            <span className="shrink-0 tabular-nums">{fmt(r.xp)} XP</span>
+            {r.is_me && joy && <Confetti pieces={24} />}
           </div>
-          <div className={cx("mt-2 w-full truncate text-center text-[13.5px] font-semibold", r.is_me ? "text-peri" : "text-ink")}>
-            {r.name.split(" ")[0]}{r.is_me && " (siz)"}
-          </div>
-          <div className="text-[13px] font-bold tabular-nums text-muted">{r.xp} XP</div>
-          <div className={cx("mt-2 grid w-full origin-bottom animate-grow place-items-center rounded-t-2xl",
-            BAR[r.rank], PODIUM_H[r.rank])} style={{ animationDelay: `${200 + i * 100}ms` }}>
-            <span className="text-[22px] font-extrabold opacity-60">{r.rank}</span>
-          </div>
+          {r.rank === cut && (
+            <div className="mb-[11px] flex items-center gap-3 text-[14px] font-bold text-success" role="separator">
+              <i className="h-[3px] flex-1 rounded bg-current opacity-35" />{league.next} ligaga o‘tish chegarasi<i className="h-[3px] flex-1 rounded bg-current opacity-35" />
+            </div>
+          )}
         </div>
       ))}
     </div>
@@ -44,60 +73,57 @@ function Podium({ rows }: { rows: Row[] }) {
 }
 
 export function RatingPage() {
-  const [data, setData] = useState<Data | null>(null);
-  useEffect(() => { api<Data>("/rating").then(setData).catch((e) => toast(e.message, "error")); }, []);
-  if (!data) return <Loading />;
-  const rest = data.rows.slice(3);
+  const { data, error } = useApi<Rating>("/rating");
+  const { reload } = useStore();
+  const [closed, setClosed] = useState(false);
+  const last = data?.last && !closed ? data.last : null;
+  useEffect(() => {
+    document.body.classList.toggle("hide-nav", !!last);
+    return () => document.body.classList.remove("hide-nav");
+  }, [last]);
 
+  if (!data) return <Page title="Liga">{error ? <p className="py-8 text-center text-muted">{error}</p> : <Loading />}</Page>;
+
+  // O‘tgan hafta yakuni: bir marta ko‘rsatiladi
+  if (last) {
+    const up = last.moved > 0, down = last.moved < 0;
+    return (
+      <Reward closed={last.gems > 0} closedTitle="Hafta yakunlandi" closedSub={`${last.rank}-o‘rin uchun mukofot`} party={up || last.gems > 0} image={cupOf(last.to_tier)}
+        title={up ? `${last.to} ligaga o‘tdingiz!` : down ? `Endi ${last.to} ligadasiz` : "Hafta yakunlandi"}
+        sub={last.rank ? `${last.from} ligada ${last.rank}-o‘rin` : "O‘tgan hafta mashq qilmadingiz. Bu hafta qaytib chiqasiz."}
+        gains={last.rank ? [{ art: "bolt", value: last.xp, label: "XP" }, ...(last.gems ? [{ art: "gem" as const, value: last.gems, prefix: "+", label: "olmos" }] : [])] : []}
+        actions={<Btn onClick={() => { setClosed(true); window.scrollTo(0, 0); void api("/rating/seen", { method: "POST" }).then(reload).catch(() => {}); }}>Yangi hafta</Btn>} />
+    );
+  }
+
+  const { league, me } = data;
   return (
-    <Screen>
-      <header className="flex items-end justify-between px-1">
-        <div>
-          <div className="text-[12px] font-bold uppercase tracking-[.12em] text-muted">Haftalik reyting</div>
-          <h1 className="text-[28px] font-extrabold tracking-tight text-ink">Yetakchilar</h1>
+    <div className="relative flex min-h-screen flex-col">
+      <Sky quiet />
+      <div className={cx(WRAP, "relative z-[1] px-4 pt-[calc(var(--safe-top)+14px)] text-center text-white")}>
+        <Art name={cupOf(league.tier)} className="mx-auto w-[150px] animate-fl" />
+        <h1 className="text-[33px] font-black leading-tight tracking-[-.4px]">{league.name} liga</h1>
+        <p className="mx-auto mt-1 max-w-[330px] text-[16.5px] font-medium leading-snug">
+          {league.next ? `Birinchi ${league.promote} o‘rin ${league.next} ligaga o‘tadi. Kamida ${league.min_xp} XP kerak` : "Eng yuqori liga. O‘rningizni saqlab qoling"}
+        </p>
+        <div className="mt-4 flex justify-center gap-2" aria-hidden>
+          {league.all.map((n, i) => <Art key={n} name={cupOf(i)} size={36} className={i > league.tier ? "opacity-45 grayscale" : undefined} />)}
         </div>
-        <Pill className="bg-peach-soft text-peach">{daysLeft()} kun qoldi</Pill>
-      </header>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="p-4">
-          <div className="text-[12.5px] font-semibold text-muted">Sizning o‘rningiz</div>
-          <div className="mt-0.5 text-[28px] font-extrabold tabular-nums text-ink">{data.me.rank ? <CountUp value={data.me.rank} /> : "—"}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="text-[12.5px] font-semibold text-muted">Bu hafta</div>
-          <div className="mt-0.5 text-[28px] font-extrabold tabular-nums text-ink"><CountUp value={data.me.xp} /> <span className="text-[14px] text-muted">XP</span></div>
-        </Card>
       </div>
-
-      {data.rows.length === 0 ? (
-        <Card className="flex flex-col items-center gap-2 p-8 text-center">
-          <span className="grid h-14 w-14 animate-pop place-items-center rounded-2xl bg-sana-soft text-sana"><Trophy size={26} /></span>
-          <div className="text-[15px] font-semibold text-ink">Bu hafta hali hech kim mashq qilmadi</div>
-          <div className="text-[13.5px] text-muted">Birinchi bo‘ling.</div>
-        </Card>
-      ) : (
-        <>
-          <Card className="overflow-hidden pt-3"><Podium rows={data.rows.slice(0, 3)} /></Card>
-          {rest.length > 0 && (
-            <Card className="stagger divide-y divide-line overflow-hidden">
-              {rest.map((r) => (
-                <div key={r.rank} className={cx("flex items-center gap-3 px-4 py-3", r.is_me && "bg-peri-soft")}>
-                  <span className="w-6 text-center text-[14px] font-bold tabular-nums text-muted">{r.rank}</span>
-                  <Initials name={r.name} size={38} />
-                  <span className={cx("min-w-0 flex-1 truncate text-[15px]", r.is_me ? "font-bold text-peri" : "font-medium text-ink")}>
-                    {r.name}{r.is_me && " (siz)"}
-                  </span>
-                  <span className="text-[14px] font-bold tabular-nums text-ink">{r.xp} <span className="text-[11px] text-muted">XP</span></span>
-                </div>
-              ))}
-            </Card>
-          )}
-        </>
-      )}
-      <p className="px-2 text-center text-[12.5px] text-muted">
-        Haftalik XP: testlar, kartochkalar, o‘yinlar va do‘st takliflari. Reyting har dushanba yangilanadi.
-      </p>
-    </Screen>
+      <div className={cx(WRAP, "relative z-[1] mt-4 flex-1 rounded-t-[30px] bg-sheet px-4 pb-[calc(var(--nav)+26px)] pt-5")}>
+        <div className="mb-3.5 flex items-baseline justify-between gap-3 px-1">
+          <b className="text-[17px] font-extrabold">{me.rank ? `${me.rank}-o‘rindasiz` : "Hali o‘rin yo‘q"}</b>
+          <span className="text-[15px] text-muted">{endsIn(data.ends_at)} qoldi</span>
+        </div>
+        {!me.rank && (
+          <Tile className="mb-4 p-4">
+            <p className="text-[16px] leading-snug">{data.rows.length ? "Bitta mashq yeching va jadvalga kiring." : "Bu hafta hali hech kim mashq qilmadi. Birinchi bo‘ling."}</p>
+            <Btn small className="mb-1 mt-3.5" onClick={() => go("/lesson?mode=daily")}>Mashqni boshlash</Btn>
+          </Tile>
+        )}
+        <Board data={data} />
+        <p className="mt-3 text-center text-[14px] leading-snug text-muted">XP mashq, kartochka, o‘yin va takliflardan yig‘iladi. Birinchi uchlikka 60, 40 va 20 olmos beriladi.</p>
+      </div>
+    </div>
   );
 }
