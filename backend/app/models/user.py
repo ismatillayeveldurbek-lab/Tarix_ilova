@@ -25,6 +25,10 @@ class User(Base):
     is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # botni bloklagan
     last_reminder_date: Mapped[date | None] = mapped_column(Date)  # eslatma ikki marta ketmasin
 
+    freezes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # seriya himoyasi (olmosga olinadi)
+    league: Mapped[int] = mapped_column(Integer, default=0, server_default="0")   # 0 — Bronza ... 3 — Yoqut
+    island: Mapped[int | None] = mapped_column(Integer)                           # oxirgi mashq qilingan orol (sinf)
+
     # Referal: shaxsiy taklif kodi va kim taklif qilgani
     ref_code: Mapped[str | None] = mapped_column(String(16), unique=True, index=True)
     referred_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

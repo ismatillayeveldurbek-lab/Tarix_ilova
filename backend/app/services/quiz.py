@@ -18,15 +18,27 @@ async def pick_question_ids(
     count: int,
     topic_id: int | None = None,
     period_id: int | None = None,
+    user_id: int | None = None,
 ) -> list[int]:
-    """Tasodifiy tartibda faol savollar ID’larini qaytaradi."""
+    """Tasodifiy tartibda faol savollar ID’lari. user_id berilsa — avval shu foydalanuvchi hali
+    to‘g‘ri yechmagan savollar, ular tugasa — qolganlari."""
     q = select(Question.id).where(Question.is_active.is_(True))
     if topic_id:
         q = q.where(Question.topic_id == topic_id)
     if period_id:
         q = q.where(Question.period_id == period_id)
-    rows = await session.scalars(q.order_by(func.random()).limit(count))
+    order = [func.random()]
+    if user_id:
+        solved = select(Answer.question_id).where(Answer.user_id == user_id, Answer.is_correct.is_(True))
+        order.insert(0, Question.id.in_(solved))
+    rows = await session.scalars(q.order_by(*order).limit(count))
     return list(rows)
+
+
+def split_source(explanation: str) -> tuple[str, str]:
+    """Izoh matni va darslik manbasi alohida: "...\\n\\nManba: 8-sinf ..., 63-bet"."""
+    text, _, source = (explanation or "").rpartition("\n\nManba: ")
+    return (text, source.strip()) if source and text else (explanation or "", "")
 
 
 async def get_question(session: AsyncSession, question_id: int) -> Question | None:

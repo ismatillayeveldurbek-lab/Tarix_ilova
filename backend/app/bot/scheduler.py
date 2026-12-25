@@ -3,6 +3,7 @@
 * har daqiqa — kunlik eslatma vaqti kelgan foydalanuvchilarga eslatma
   (agar bugungi maqsad hali bajarilmagan bo‘lsa). Baza faqat kimdir tanlagan
   daqiqalarda so‘raladi (services/reminder_times.py);
+* dushanba 00:01 da (va ishga tushganda) — haftalik liga yakuni;
 * har kuni HISTORY_POST_TIME da — "Tarixda bugun" posti kanalga va foydalanuvchilarga.
 """
 import asyncio
@@ -19,7 +20,7 @@ from app.bot.texts import t
 from app.config import settings
 from app.db import SessionLocal, local_today, utcnow
 from app.models import LessonSession, User
-from app.services import reminder_times
+from app.services import league, reminder_times
 from app.services.xp import actions_today
 from app.services.history import events_for, format_post
 from app.services.streak import effective_streak
@@ -112,6 +113,8 @@ def create_scheduler(bot: Bot) -> AsyncIOScheduler:
                       id="history_today", max_instances=1, coalesce=True)
     scheduler.add_job(refresh_reminder_times, "interval", hours=6, next_run_time=datetime.now(settings.tz),
                       id="reminder_times", max_instances=1, coalesce=True)
+    scheduler.add_job(league.ensure_settled, "cron", day_of_week="mon", hour=0, minute=1,
+                      next_run_time=datetime.now(settings.tz), id="league", max_instances=1, coalesce=True)
     scheduler.add_job(cleanup_old_lessons, "cron", hour=4, minute=17, id="cleanup", max_instances=1)
     return scheduler
 

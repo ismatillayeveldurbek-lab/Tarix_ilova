@@ -123,11 +123,11 @@ def test_effective_streak():
 
 
 async def test_orphan_topics_in_path(session):
-    from app.services.stats import learning_path
+    from app.services.progress import group_by_period, topic_progress
     csv_text = "savol,a,b,c,d,togri,mavzu\nDavrsiz savol?,1,2,3,4,A,Umumiy mavzu\n"
     await import_file(session, "q.csv", csv_text.encode())
     user = await get_or_create_user(session, 3, "T")
-    path = await learning_path(session, user)
+    path = group_by_period(await topic_progress(session, user.id))
     assert path[-1]["id"] == 0 and path[-1]["topics"][0]["name"] == "Umumiy mavzu"
 
 

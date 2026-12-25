@@ -7,11 +7,12 @@ from app.models.facts import (
 )
 from app.models.games import GameSession
 from app.models.history import HistoryEvent
+from app.models.rewards import GemEntry, LeagueResult, LeagueWeek
 from app.models.user import Referral, User, XpBonus
 
 __all__ = [
     "Answer", "LessonSession", "QuestionReport", "ReviewItem", "OPTIONS", "Media", "Period", "Question", "Topic",
     "ExamAnswer", "ExamConfig", "ExamSession", "HistoryEvent", "Referral", "User", "XpBonus",
     "FACT_TYPES", "STATE_DUE", "STATE_LEARNING", "STATE_MASTERED", "STATE_NEW", "Book", "DailyStat", "Fact",
-    "UserFactState", "GameSession",
+    "UserFactState", "GameSession", "GemEntry", "LeagueResult", "LeagueWeek",
 ]
