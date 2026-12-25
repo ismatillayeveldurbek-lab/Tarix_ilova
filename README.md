@@ -1,38 +1,40 @@
 # Tarix — milliy sertifikatga tayyorgarlik 📜
 
 Tarix fanidan milliy sertifikat imtihoniga tayyorlanuvchilar uchun **Telegram bot** va **Mini App**.
-Dizayn Mezon uslubida (osmon palitrasi, Urbanist shrifti, Tailwind CSS). Pastki menyu: Bosh, Mashq, Profil. Ilovada faktlar bazasi, XP, ketma-ket kunlar, kurs dasturi va haftalik reyting bor.
-Interfeys o'zbek tilida.
+Kurs beshta davr oroliga bo‘lingan: qadimgi dunyodan XXI asrgacha. Kunduzi — moviy osmondagi **Orollar**, kechasi — **Tungi xarita**.
+Pastki menyu: Bosh, Mashq, O‘yin, Liga. Interfeys o'zbek tilida. Dizayn qoidalari: [docs/dizayn.md](docs/dizayn.md).
 
-| Bosh | Mashq | Kartochka (savol) | Kartochka (javob) |
+| Bosh (kunduzgi) | Bosh (tungi) | Orol | Mashq |
 |---|---|---|---|
-| ![](docs/screenshots/home.png) | ![](docs/screenshots/mashq.png) | ![](docs/screenshots/card-front.png) | ![](docs/screenshots/card-back.png) |
+| ![](docs/screenshots/bosh-kun.png) | ![](docs/screenshots/bosh-tun.png) | ![](docs/screenshots/orol.png) | ![](docs/screenshots/mashq.png) |
 
-| O‘yin: savol | O‘yin: javobdan keyin | O‘yin: natija | Profil |
+| Savol | To‘g‘ri javob | Xato javob | Sandiq |
 |---|---|---|---|
-| ![](docs/screenshots/oldin-play.png) | ![](docs/screenshots/oldin-feedback.png) | ![](docs/screenshots/oldin-result.png) | ![](docs/screenshots/profile.png) |
+| ![](docs/screenshots/savol.png) | ![](docs/screenshots/togri.png) | ![](docs/screenshots/xato.png) | ![](docs/screenshots/sandiq.png) |
 
-| Imtihon | Reyting | O‘zlashtirish | Qorong‘i mavzu |
+| Qaysi biri oldin? | Kartochka | Imtihon | Liga |
 |---|---|---|---|
-| ![](docs/screenshots/exam.png) | ![](docs/screenshots/rating.png) | ![](docs/screenshots/progress.png) | ![](docs/screenshots/dark.png) |
+| ![](docs/screenshots/oyin-javob.png) | ![](docs/screenshots/kartochka.png) | ![](docs/screenshots/imtihon.png) | ![](docs/screenshots/liga.png) |
 
-| Admin: faktlar bazasi | Admin: statistika |
+| Admin: statistika | Admin: savollar |
 |---|---|
-| ![](docs/screenshots/admin-facts.png) | ![](docs/screenshots/admin.png) |
+| ![](docs/screenshots/admin.png) | ![](docs/screenshots/admin-savollar.png) |
 
 ## Imkoniyatlar
 
 **O'quvchi uchun (bot va Mini App):**
-- 📝 Test mashqlari: aralash, davr bo'yicha yoki mavzu bo'yicha. Har javobdan keyin 💡 izoh ko'rsatiladi.
+- 🏝 **Orollar**: beshta davr, har orolda darslik mavzulari. Mavzudagi 10 ta savolni to'g'ri yechsangiz, u "o'tilgan" bo'ladi. Aralash test ham bor. Har javobdan keyin izoh va darslik beti chiqadi.
+- 🎁 **Kunlik vazifalar va sandiq**: uchta vazifa bajarilsa, sandiqdan 40 olmos va 30 XP chiqadi.
+- ⭐ **Daraja va olmos**: XP darajani oshiradi, olmosga seriya himoyasi olinadi.
 - 🔥 **Kunlik 10 savol**: avval takrorlash vaqti kelgan savollar, keyin yangilari. Ketma-ket kunlar hisoblanadi, har kuni 19:00 da eslatma keladi.
 - 🔁 **Xatolar ustida ishlash** (oraliqli takrorlash): xato savol 1, 2, 4, 7, 15 va 30 kundan keyin qayta beriladi.
 - 🎯 **Sinov imtihoni**: taymer bilan o'tadi. Natijada taxminiy ball, daraja va har bir savol tahlili ko'rsatiladi.
 - 📈 **Mavzular bo'yicha o'zlashtirish foizi**: har bir mavzu va davr uchun alohida. Aniqligi 70% dan past mavzular "zaif" deb belgilanadi va mashq qilish tavsiya etiladi. Bu bosh sahifada, "O'zlashtirish" sahifasida va bot profilida ko'rinadi.
-- 👥 **Referal (taklif) tizimi**: har kimning shaxsiy havolasi bor (`t.me/<bot>?start=ref_...`). Havola orqali kelgan **yangi** do'st 5 ta savol yechsa, taklif qilgan kishiga **+50 XP**, do'stiga **+20 XP** beriladi. Bu XP haftalik reytingga qo'shiladi. Botda "👥 Do'stlarni taklif qilish" tugmasi va `/taklif` buyrug'i bor, Mini App'da alohida sahifa (havolani nusxalash, Telegram orqali ulashish, do'stlar ro'yxati). Miqdorlar `.env` da sozlanadi.
-- 🏆 **Haftalik reyting**: to'g'ri javob uchun 10 XP, noto'g'ri javob uchun 1 XP beriladi.
+- 👥 **Referal (taklif) tizimi**: har kimning shaxsiy havolasi bor (`t.me/<bot>?start=ref_...`). Havola orqali kelgan **yangi** do'st 5 ta savol yechsa, taklif qilgan kishiga **+50 XP**, do'stiga **+20 XP** beriladi. Bu XP haftalik reytingga qo'shiladi. Botda "🎁 Do'stlar" tugmasi va `/taklif` buyrug'i bor, Mini App'da alohida sahifa (havolani nusxalash, Telegram orqali ulashish, do'stlar ro'yxati). Miqdorlar `.env` da sozlanadi.
+- 🏆 **Haftalik ligalar**: Bronza, Kumush, Oltin, Yoqut. To'g'ri javobga 10 XP, noto'g'ri javobga 1 XP. Hafta oxirida eng yaxshilar keyingi ligaga o'tadi, birinchi uchlik olmos oladi.
 - 📅 **Tarixda bugun**: har kuni 09:00 da kanalga va bot foydalanuvchilariga avtomatik post yuboriladi. Botda `/bugun` buyrug'i ham bor.
 - 🖼 **Rasmli savollar** (xarita, portret, hujjat). Rasm bosilsa, kattalashadi.
-- ⚠️ "Xato bor" tugmasi orqali savoldagi xato adminlarga darhol yetkaziladi. Bitta foydalanuvchi kuniga 20 tagacha xabar yubora oladi.
+- 🚩 "Savolda xato bor" tugmasi orqali savoldagi xato adminlarga darhol yetkaziladi. Bitta foydalanuvchi kuniga 20 tagacha xabar yubora oladi.
 
 **Admin uchun (veb admin panel):**
 - 📊 Statistika: foydalanuvchilar, faollik, aniqlik, davr va qiyinlik bo'yicha savollar soni. **O'quvchilar eng ko'p xato qiladigan mavzular** va referal ko'rsatkichlari (eng faol taklif qiluvchilar) ham ko'rsatiladi.
@@ -168,12 +170,12 @@ Ilova `data/baza.csv` dagi faktlardan **~3300 ta 4 variantli test savoli** tuzad
 
 | Savol turi | Soni | Misol |
 |---|---|---|
-| Sana | ~1240 | "Bu qaysi sanaga to‘g‘ri keladi? Valmi jangi" → 1783 / 1787 / **1792** / 1801 |
+| Sana | ~1235 | "Bu qaysi sanaga to‘g‘ri keladi? Valmi jangi" → 1783 / 1787 / **1792** / 1801 |
 | Atama | ~900 | ta’rif → atama (atama ta’rifda yashirilgan) |
 | Shaxs | ~650 | "Kim men?" + 3 ta ishora (ism yashirilgan) |
 | Asar muallifi, joy, urush g‘olibi, asar | ~550 | o‘sha davr va hududdagi variantlar |
 
-- Chalg‘ituvchi variantlar o‘sha tur, davr va hududdan olinadi. Sanalar bir xil shaklda (yil yonida yil, asr yonida asr) va oraliqlari kesishmaydi.
+- Chalg‘ituvchi variantlar o‘sha tur, davr va hududdan olinadi. Sanalar bir xil shaklda (yil yonida yil, asr yonida asr), to‘g‘ri javobga eng yaqinlaridan olinadi va oraliqlari kesishmaydi.
 - Javob savol matnida ko‘rinsa, savol tuzilmaydi (testda tekshiriladi).
 - Vaqt so‘raladigan savolda davr va mavzu javobdan oldin yuborilmaydi.
 - Izohda doim darslik manbasi bor: "Manba: 7-sinf Jahon tarixi, 14-mavzu, 85-bet".
@@ -199,8 +201,9 @@ ChatGPT bilan darsliklar bo‘yicha tayyorlangan **6311 ta test**: `K07U_testlar
 | Kartochka (bildim yoki bilmadim) | 2 | 60 XP |
 | "Qaysi biri oldin?" | to‘g‘ri javob 3 (1–2-raund to‘liq, 3-raund yarim, 4+ yo‘q) | 100 XP |
 | Do‘st taklifi | taklif qilganga 50, do‘stga 20 | — |
+| Kunlik sandiq | 30 (va 40 olmos) | 1 marta |
 
-- Barcha XP bugungi hisobda manba bo‘yicha saqlanadi (Profil → "Bugun") va haftalik reytingga qo‘shiladi.
+- Barcha XP bugungi hisobda manba bo‘yicha saqlanadi (Profil → "Bugun") va haftalik ligaga qo‘shiladi.
 - **Kunlik maqsad — 10 ta mashq**: test javobi, kartochka yoki o‘yindagi javob. Uchalasi ham ketma-ket kunlar seriyasini saqlaydi.
 - Limitlar va kunlik hisob **Toshkent vaqti bilan 00:00 da** yangilanadi. Kuniga 20 ta yangi kartochka.
 - 19:00 dagi eslatma maqsad bajarilmagan bo‘lsa yuboriladi va seriya uzilish xavfini aytadi.
@@ -231,7 +234,11 @@ Botga `.xlsx` yoki `.csv` faylni to'g'ridan-to'g'ri yuborsangiz ham import ishla
 
 ---
 
-## 3. Serverga joylash (Render, tekin)
+## 3. Serverga joylash
+
+Bot hozir **Railway**’da ishlaydi: `main` branch o‘zgarsa, server o‘zi yangilanadi. `BOT_TOKEN`, `ADMIN_IDS` va `DATABASE_URL` faqat Railway sozlamalarida (Variables) turadi.
+
+### Muqobil: Render (tekin)
 
 To‘liq qadam-baqadam qo‘llanma: **[docs/render-joylash.md](docs/render-joylash.md)**.
 
@@ -258,7 +265,7 @@ Testlarni PostgreSQL'da yurgizish: `TEST_DATABASE_URL=postgresql://... pytest` (
 │   │   ├── main.py             # TO'LIQ ilova: bot + API + eslatmalar
 │   │   ├── config.py, db.py, security.py
 │   │   ├── models/             # jadvallar
-│   │   ├── services/           # mantiq: quiz, review, exam, rating, daily, history, importer...
+│   │   ├── services/           # mantiq: quiz, review, exam, islands, quests, league, gems, xp, history, importer...
 │   │   ├── bot/                # Telegram bot: handlers/, texts.py, scheduler.py
 │   │   └── api/                # FastAPI: routes/app_routes.py (Mini App), routes/admin.py
 │   ├── data/                   # namuna savollar va voqealar
@@ -266,9 +273,10 @@ Testlarni PostgreSQL'da yurgizish: `TEST_DATABASE_URL=postgresql://... pytest` (
 │   └── tests/
 └── webapp/                     # Mini App + admin panel (React + TypeScript)
     └── src/
-        ├── pages/              # Home, Lesson, Exam, Rating, Profile, admin/*
-        ├── components/         # Logo, Icons, ui
-        └── lib/                # api, telegram, router, store
+        ├── pages/              # Home (orollar), Island, Lesson, Oldin, Cards, Exam, Rating (liga), Chest, Profile, admin/*
+        ├── components/         # kit (karta, tugma, osmon...), Reward (sandiq), QuestionView, Nav, Icons, ui
+        ├── assets/3d/          # 3D rasmlar (manbasi: tools/3d, Blender)
+        └── lib/                # api, telegram, theme (kun/tun), art, router, store
 ```
 
 ## Kelajak uchun tayyor
